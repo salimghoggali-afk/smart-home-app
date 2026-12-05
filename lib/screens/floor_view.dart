@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/display_settings.dart';
@@ -39,22 +40,22 @@ class FloorPalette {
     ink: Color(0xFF10262B),
     muted: Color(0xFF465F66),
     line: Color(0x2410262B),
-    segBg: Color(0xFFD2DDDA),
-    pill: Color(0xFFFFFFFF),
-    sheet: Color(0xFFFFFFFF),
+    segBg: Color(0xFFBCCAC7),
+    pill: Color(0xFFE9EFEE),
+    sheet: Color(0xFFDFE7E5),
     scrim: Color(0x2E10262B),
-    tileOn: Color(0xFFFFF6E3),
-    tileOff: Color(0xFFE8EEED),
-    off: Color(0xFFD6E0DE),
+    tileOn: Color(0xFFF6E9C8),
+    tileOff: Color(0xFFCCD8D6),
+    off: Color(0xFFB7C6C3),
     offIcon: Color(0xFF5F777C),
     accent: Color(0xFF0B8F80),
     tints: {
-      'hall': Color(0xFFDCE3E7),
-      'living': Color(0xFFD2E3E8),
-      'kitchen': Color(0xFFE8E3CB),
-      'bathroom': Color(0xFFCFE6EA),
-      'stairs': Color(0xFFE0D9EC),
-      'bedroom': Color(0xFFDBD9EF),
+      'hall': Color(0xFFC6D0D5),
+      'living': Color(0xFFBCD1D8),
+      'kitchen': Color(0xFFD8D1B2),
+      'bathroom': Color(0xFFB8D5DB),
+      'stairs': Color(0xFFCDC4DE),
+      'bedroom': Color(0xFFC7C4E3),
     },
   );
 
@@ -384,6 +385,12 @@ class _FloorPage extends StatelessWidget {
             label: locked == 0 ? 'No switch locked' : '$locked locked',
           ),
         ]),
+        const SizedBox(height: 12),
+        SimulatorCard(
+          key: ValueKey('sim${home.index}'),
+          home: home,
+          onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
+        ),
         const SizedBox(height: 18),
         if (home.floors.isEmpty)
           Text('No floors yet. Add them in Operator > Configuration.',
@@ -401,6 +408,162 @@ class _FloorPage extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The presence simulator of the home: one button. It shows only what the
+/// board answers (`simulatorState`); a tap writes `simulatorOrder`.
+class SimulatorCard extends StatefulWidget {
+  const SimulatorCard({super.key, required this.home, required this.onSet});
+  final Home home;
+  final ValueChanged<bool> onSet;
+
+  @override
+  State<SimulatorCard> createState() => _SimulatorCardState();
+}
+
+class _SimulatorCardState extends State<SimulatorCard> {
+  static const _answerWait = Duration(seconds: 6);
+  Timer? _timer;
+  bool _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.home.pendingSimulator != null) _startWait();
+  }
+
+  @override
+  void didUpdateWidget(SimulatorCard old) {
+    super.didUpdateWidget(old);
+    final waiting = widget.home.pendingSimulator != null;
+    if (!waiting) {
+      _timer?.cancel();
+      _late = false;
+    } else if (old.home.pendingSimulator == null ||
+        old.home.simulatorOrder != widget.home.simulatorOrder) {
+      _startWait();
+    }
+  }
+
+  void _startWait() {
+    _timer?.cancel();
+    _late = false;
+    _timer = Timer(_answerWait, () {
+      if (mounted) setState(() => _late = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = FloorPalette.of(context);
+    final on = widget.home.simulatorState;
+    final pending = widget.home.pendingSimulator;
+    final String status;
+    if (pending != null && _late) {
+      status = 'The board did not answer.';
+    } else if (pending != null) {
+      status = pending ? 'Starting...' : 'Stopping...';
+    } else {
+      status = on ? 'On' : 'Off';
+    }
+    return Material(
+      color: on ? p.tileOn : p.tileOff,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        // Long press only, so a pocket touch or a quick tap never changes it.
+        onTap: () => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              duration: const Duration(seconds: 2),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              content: Text(on
+                  ? 'Hold the button to stop the presence simulator.'
+                  : 'Hold the button to start the presence simulator.'))),
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          widget.onSet(!on);
+          setState(_startWait);
+        },
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: on ? const Color(0x55FFC857) : p.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                // Red while the simulator runs, so it is seen at once.
+                color: on ? const Color(0xFFD32F2F) : p.off,
+                boxShadow: on
+                    ? const [BoxShadow(color: Color(0x80D32F2F), blurRadius: 10)]
+                    : null,
+              ),
+              child: Icon(Icons.person_pin_circle_rounded,
+                  color: on ? Colors.white : p.offIcon),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Presence simulator',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.ink)),
+                const SizedBox(height: 2),
+                Text(status,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: pending != null && _late
+                            ? Theme.of(context).colorScheme.error
+                            : pending != null
+                                ? const Color(0xFFB7791F)
+                                : p.muted)),
+                if (pending == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      Icon(Icons.touch_app_rounded,
+                          size: 14, color: Theme.of(context).colorScheme.error),
+                      const SizedBox(width: 4),
+                      Text(on ? 'Hold to stop' : 'Hold to start',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.error)),
+                    ]),
+                  ),
+              ]),
+            ),
+            if (pending != null && !_late)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+              ),
+            // Shows the board's answer only, so it is not tappable itself.
+            IgnorePointer(
+              child: Switch(
+                value: on,
+                activeThumbColor: FloorPalette.onWarm,
+                activeTrackColor: FloorPalette.warm,
+                onChanged: (_) {},
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -836,8 +999,6 @@ class _RoomSheet extends StatelessWidget {
                                   context, () => repo.setLevel(home.index, floor.index, l, v)),
                               onLock: (v) => _send(
                                   context, () => repo.setLocked(home.index, floor.index, l, v)),
-                              onMode: (m) => _send(
-                                  context, () => repo.setMode(home.index, floor.index, l, m)),
                             ),
                           ),
                       ],
@@ -853,27 +1014,71 @@ class _RoomSheet extends StatelessWidget {
   }
 }
 
-/// One lamp: on/off button, lock, level, and the choice of Dimmer or On / Off.
+/// One lamp, always a dimmer.
+///
+/// Everything shown comes from what the board answers (`state`, `lockstate`),
+/// never from what the app asked (`order`, `locked`). While the finger is on
+/// the slider it follows the finger; on release the app writes the order and
+/// the slider goes back to the board's `state`. If the board does not change
+/// `state`, the slider returns to where it was.
 class LampTile extends StatefulWidget {
   const LampTile({
     super.key,
     required this.lamp,
     required this.onLevel,
     required this.onLock,
-    required this.onMode,
   });
 
   final Lamp lamp;
   final ValueChanged<int> onLevel;
   final ValueChanged<bool> onLock;
-  final ValueChanged<LampMode> onMode;
 
   @override
   State<LampTile> createState() => _LampTileState();
 }
 
 class _LampTileState extends State<LampTile> {
+  static const _answerWait = Duration(seconds: 6);
+
   double? _drag;
+  Timer? _timer;
+  bool _late = false;
+
+  @override
+  void didUpdateWidget(LampTile old) {
+    super.didUpdateWidget(old);
+    final l = widget.lamp;
+    final waiting = l.pendingLevel != null || l.pendingLock != null;
+    final was = old.lamp.pendingLevel != null || old.lamp.pendingLock != null;
+    final changed = old.lamp.order != l.order || old.lamp.locked != l.locked;
+    if (!waiting) {
+      _timer?.cancel();
+      _late = false;
+    } else if (!was || changed) {
+      _startWait();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final l = widget.lamp;
+    if (l.pendingLevel != null || l.pendingLock != null) _startWait();
+  }
+
+  void _startWait() {
+    _timer?.cancel();
+    _late = false;
+    _timer = Timer(_answerWait, () {
+      if (mounted) setState(() => _late = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -883,13 +1088,23 @@ class _LampTileState extends State<LampTile> {
     final pending = l.pendingLevel;
     final lockPending = l.pendingLock;
     final shown = _drag?.round() ?? l.state;
-    final status = pending != null
-        ? 'Sent ${pending == 0 ? 'off' : '$pending%'}, waiting for the board'
-        : (on ? 'On' : 'Off');
+    final String status;
+    if (pending != null) {
+      final what = pending == 0 ? 'off' : '$pending%';
+      status = _late
+          ? 'The board did not answer ($what). Showing the real level.'
+          : 'Sent $what, waiting for the board';
+    } else if (lockPending != null) {
+      status = _late
+          ? 'The board did not answer the lock.'
+          : (lockPending ? 'Locking the wall switch...' : 'Unlocking the wall switch...');
+    } else {
+      status = on ? 'On' : 'Off';
+    }
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       decoration: BoxDecoration(
         color: on ? p.tileOn : p.tileOff,
         borderRadius: BorderRadius.circular(20),
@@ -897,24 +1112,31 @@ class _LampTileState extends State<LampTile> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          GestureDetector(
-            onTap: () => widget.onLevel(on ? 0 : 100),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: on ? FloorPalette.warm : p.off,
-                boxShadow: on
-                    ? [
-                        BoxShadow(
-                            color: const Color(0x8CFFC857), blurRadius: 8 + l.state / 4)
-                      ]
-                    : null,
+          Semantics(
+            button: true,
+            label: on ? 'Turn ${l.name} off' : 'Turn ${l.name} on',
+            child: GestureDetector(
+              onTap: () {
+                widget.onLevel(on ? 0 : 100);
+                setState(_startWait);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? FloorPalette.warm : p.off,
+                  boxShadow: on
+                      ? [
+                          BoxShadow(
+                              color: const Color(0x8CFFC857), blurRadius: 8 + l.state / 4)
+                        ]
+                      : null,
+                ),
+                child: Icon(on ? Icons.lightbulb_rounded : Icons.lightbulb_outline_rounded,
+                    color: on ? FloorPalette.onWarm : p.offIcon),
               ),
-              child: Icon(on ? Icons.lightbulb_rounded : Icons.lightbulb_outline_rounded,
-                  color: on ? FloorPalette.onWarm : p.offIcon),
             ),
           ),
           const SizedBox(width: 12),
@@ -929,39 +1151,36 @@ class _LampTileState extends State<LampTile> {
                   maxLines: 2,
                   style: TextStyle(
                       fontSize: 12,
-                      color: pending != null ? const Color(0xFFB7791F) : p.muted)),
+                      color: _late && (pending != null || lockPending != null)
+                          ? Theme.of(context).colorScheme.error
+                          : (pending != null || lockPending != null)
+                              ? const Color(0xFFB7791F)
+                              : p.muted)),
             ]),
           ),
-          if (l.mode == LampMode.dimmer)
-            Text('$shown%',
-                style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: on ? p.ink : p.muted))
-          else
-            Switch(
-              value: pending != null ? pending > 0 : on,
-              activeThumbColor: FloorPalette.onWarm,
-              activeTrackColor: FloorPalette.warm,
-              onChanged: (v) => widget.onLevel(v ? 100 : 0),
-            ),
+          Text('$shown%',
+              style: TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w800, color: on ? p.ink : p.muted)),
           const SizedBox(width: 4),
           Tooltip(
             message: l.lockstate
                 ? 'Wall switch locked. Tap to unlock.'
                 : 'Wall switch works. Tap to lock it.',
             child: InkResponse(
-              onTap: () => widget.onLock(!(lockPending ?? l.lockstate)),
+              onTap: () {
+                widget.onLock(!l.lockstate);
+                setState(_startWait);
+              },
               radius: 24,
               child: SizedBox(
                 width: 40,
                 height: 40,
                 child: Stack(alignment: Alignment.center, children: [
                   Icon(
-                    (lockPending ?? l.lockstate) ? Icons.lock_rounded : Icons.lock_open_rounded,
+                    l.lockstate ? Icons.lock_rounded : Icons.lock_open_rounded,
                     color: l.lockstate ? p.accent : p.muted,
                   ),
-                  if (lockPending != null)
+                  if (lockPending != null && !_late)
                     SizedBox(
                       width: 34,
                       height: 34,
@@ -972,54 +1191,27 @@ class _LampTileState extends State<LampTile> {
             ),
           ),
         ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: SegmentedButton<LampMode>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                selectedBackgroundColor: p.dark ? const Color(0x333FE0C5) : const Color(0xFFD5EFEB),
-                foregroundColor: p.muted,
-                selectedForegroundColor: p.ink,
-                side: BorderSide(color: p.line),
-              ),
-              segments: const [
-                ButtonSegment(
-                    value: LampMode.onOff,
-                    icon: Icon(Icons.toggle_on_outlined, size: 18),
-                    label: Text('On / Off')),
-                ButtonSegment(
-                    value: LampMode.dimmer,
-                    icon: Icon(Icons.tune_rounded, size: 18),
-                    label: Text('Dimmer')),
-              ],
-              selected: {l.mode},
-              onSelectionChanged: (s) => widget.onMode(s.first),
-            ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: FloorPalette.warm,
+            thumbColor: FloorPalette.warm,
+            inactiveTrackColor: p.off,
+            trackHeight: 8,
           ),
-        ]),
-        if (l.mode == LampMode.dimmer)
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: FloorPalette.warm,
-              thumbColor: FloorPalette.warm,
-              inactiveTrackColor: p.off,
-              trackHeight: 8,
-            ),
-            child: Slider(
-              value: (_drag ?? (pending ?? l.state).toDouble()).clamp(0, 100),
-              min: 0,
-              max: 100,
-              divisions: 20,
-              label: '${(_drag ?? l.state).round()}%',
-              onChanged: (v) => setState(() => _drag = v),
-              onChangeEnd: (v) {
-                setState(() => _drag = null);
-                widget.onLevel(v.round());
-              },
-            ),
+          child: Slider(
+            value: (_drag ?? l.state.toDouble()).clamp(0, 100),
+            min: 0,
+            max: 100,
+            divisions: 20,
+            label: '$shown%',
+            onChanged: (v) => setState(() => _drag = v),
+            onChangeEnd: (v) {
+              setState(() => _drag = null);
+              widget.onLevel(v.round());
+              setState(_startWait);
+            },
           ),
+        ),
       ]),
     );
   }

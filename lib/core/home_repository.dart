@@ -18,13 +18,8 @@ const roomTypes = <String>[
   'entrance',
 ];
 
-/// How a lamp is controlled: a dimmer (0 to 100) or a simple switch.
-enum LampMode { dimmer, onOff }
-
-LampMode lampModeFrom(Object? v) => v == 'dimmer' ? LampMode.dimmer : LampMode.onOff;
-String lampModeValue(LampMode m) => m == LampMode.dimmer ? 'dimmer' : 'switch';
-
-/// A real lamp, stored in its floor's `lamps` list.
+/// A real lamp, stored in its floor's `lamps` list. Every lamp is a dimmer
+/// (since v1.8; `mode` is still written as "dimmer" for the board, not read).
 ///
 /// The app writes `order` ("none", then 0 to 100) and `locked` ("none", then
 /// true or false). The board writes `state` (0 to 100) and `lockstate`.
@@ -36,7 +31,6 @@ class Lamp {
     this.order,
     this.locked,
     this.lockstate = false,
-    this.mode = LampMode.onOff,
   });
 
   /// Place in the floor's list, from 0. Rooms refer to it as `index + 1`.
@@ -46,7 +40,6 @@ class Lamp {
   final Object? order;
   final Object? locked;
   final bool lockstate;
-  final LampMode mode;
 
   int get position => index + 1;
   bool get isOn => state > 0;
@@ -128,6 +121,17 @@ class Floor {
         for (final s in r.subRooms) ...lampsOf(s),
       ];
 
+  /// Every room and sub-room of the floor.
+  List<Room> get allRooms => [for (final r in rooms) ...[r, ...r.subRooms]];
+
+  /// The room (or sub-room) that holds the lamp, if any.
+  Room? roomOf(Lamp lamp) {
+    for (final r in allRooms) {
+      if (r.lampPositions.contains(lamp.position)) return r;
+    }
+    return null;
+  }
+
   /// Lamps that no room refers to.
   List<Lamp> get freeLamps {
     final used = <int>{
@@ -141,11 +145,41 @@ class Floor {
 }
 
 class Home {
-  Home({required this.id, required this.name, required this.floors, this.index = 0});
+  Home({
+    required this.id,
+    required this.name,
+    required this.floors,
+    this.index = 0,
+    this.simulatorOrder,
+    this.simulatorState = false,
+  });
   final String id;
   final String name;
   final int index;
   final List<Floor> floors;
+
+  /// Presence simulator: the app writes `simulatorOrder` ("none", then true
+  /// or false); the board answers in `simulatorState` (true or false).
+  final Object? simulatorOrder;
+  final bool simulatorState;
+
+  /// The simulator state the app last asked for, when the board has not
+  /// confirmed it yet.
+  bool? get pendingSimulator {
+    final o = simulatorOrder;
+    if (o is bool && o != simulatorState) return o;
+    return null;
+  }
+
+  /// The same home with other floors (used by the per-phone filter).
+  Home withFloors(List<Floor> f) => Home(
+        id: id,
+        name: name,
+        floors: f,
+        index: index,
+        simulatorOrder: simulatorOrder,
+        simulatorState: simulatorState,
+      );
 
   int get roomCount => floors.fold(0, (n, f) => n + f.rooms.length);
   int get lampCount => floors.fold(0, (n, f) => n + f.lamps.length);
@@ -155,7 +189,7 @@ class Home {
 ///
 /// Layout (lists, so the board can find things by number; items are never
 /// deleted, only marked `archived: true`, so numbers never move):
-///   homes/{h}: name, createdAt, createdBy
+///   homes/{h}: name, createdAt, createdBy, simulatorOrder, simulatorState
 ///   homes/{h}/floors/{f}: name
 ///   homes/{h}/floors/{f}/lamps/{l}: name, order, state, locked, lockstate, mode
 ///   homes/{h}/floors/{f}/rooms/{r}: name, type, lamps/{i}/position
@@ -194,6 +228,8 @@ class HomeRepository {
       'name': name.trim(),
       'createdAt': ServerValue.timestamp,
       'createdBy': uid,
+      'simulatorOrder': 'none',
+      'simulatorState': false,
       if (floors.isNotEmpty)
         'floors': {
           for (var i = 0; i < floors.length; i++) '$i': {'name': floors[i]},
@@ -242,20 +278,52 @@ class HomeRepository {
     await _room(h, floor.index, r).child('archived').set(true);
   }
 
+  static Map<String, Object> _newLamp(String name) => {
+        'name': name.trim(),
+        'order': 'none',
+        'state': 0,
+        'locked': 'none',
+        'lockstate': false,
+        'mode': 'dimmer',
+      };
+
   /// Adds a new lamp to the floor's list and puts it in the room.
-  Future<void> addLamp(int h, Floor floor, Room r, String name, LampMode mode) async {
+  Future<void> addLamp(int h, Floor floor, Room r, String name) async {
     final list = _floor(h, floor.index).child('lamps');
     final l = await _next(list);
-    await list.child('$l').set({
-      'name': name.trim(),
-      'order': 'none',
-      'state': 0,
-      'locked': 'none',
-      'lockstate': false,
-      'mode': lampModeValue(mode),
-    });
+    await list.child('$l').set(_newLamp(name));
     await _setRoomLamps(h, floor.index, r, [...r.lampPositions, l + 1]);
   }
+
+  /// Adds [count] lamps to the floor's list, in no room yet, named
+  /// "Lamp n" by their number on the floor.
+  Future<void> addFloorLamps(int h, int f, int count) async {
+    final list = _floor(h, f).child('lamps');
+    final first = await _next(list);
+    await list.update({
+      for (var i = first; i < first + count; i++) '$i': _newLamp('Lamp ${i + 1}'),
+    });
+  }
+
+  /// Sets exactly which floor lamps (by position, from 1) belong to [room].
+  /// A lamp taken from another room of the same floor leaves that room, so
+  /// each lamp is in one room at most.
+  Future<void> setRoomLamps(int h, Floor floor, Room room, List<int> positions) async {
+    final chosen = positions.toSet();
+    for (final r in floor.allRooms) {
+      if (r.id == room.id) continue;
+      final keep = [for (final p in r.lampPositions) if (!chosen.contains(p)) p];
+      if (keep.length != r.lampPositions.length) {
+        await _setRoomLamps(h, floor.index, r, keep);
+      }
+    }
+    await _setRoomLamps(h, floor.index, room, positions);
+  }
+
+  /// Takes a lamp out of a room. The lamp stays on the floor, free for
+  /// another room.
+  Future<void> unassignLamp(int h, int f, Room r, Lamp lamp) => _setRoomLamps(
+      h, f, r, [for (final p in r.lampPositions) if (p != lamp.position) p]);
 
   /// Puts a lamp that is already on the floor into the room.
   Future<void> assignLamp(int h, int f, Room r, Lamp lamp) =>
@@ -264,12 +332,16 @@ class HomeRepository {
   Future<void> renameLamp(int h, int f, Lamp lamp, String name) =>
       _lamp(h, f, lamp.index).child('name').set(name.trim());
 
-  /// Turns the lamp off, takes it out of the room and marks it removed.
-  Future<void> archiveLamp(int h, int f, Room r, Lamp lamp) async {
-    await _turnOff(h, f, [lamp]);
-    await _setRoomLamps(
-        h, f, r, [for (final p in r.lampPositions) if (p != lamp.position) p]);
-    await _lamp(h, f, lamp.index).child('archived').set(true);
+  /// Turns the lamp off, takes it out of every room and marks it removed.
+  Future<void> archiveLamp(int h, Floor floor, Lamp lamp) async {
+    await _turnOff(h, floor.index, [lamp]);
+    for (final r in floor.allRooms) {
+      if (r.lampPositions.contains(lamp.position)) {
+        await _setRoomLamps(h, floor.index, r,
+            [for (final p in r.lampPositions) if (p != lamp.position) p]);
+      }
+    }
+    await _lamp(h, floor.index, lamp.index).child('archived').set(true);
   }
 
   Future<void> _setRoomLamps(int h, int f, Room r, List<int> positions) =>
@@ -296,15 +368,20 @@ class HomeRepository {
     await ref.set(level.clamp(0, 100));
   }
 
+  /// Asks the board to start (true) or stop (false) the presence simulator
+  /// of the home: writes "none", then the boolean.
+  Future<void> setSimulator(int h, bool on) async {
+    final ref = _home(h).child('simulatorOrder');
+    await ref.set('none');
+    await ref.set(on);
+  }
+
   /// Asks the board to ignore (true) or obey (false) the wall switch.
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async {
     final ref = _lamp(h, f, lamp.index).child('locked');
     await ref.set('none');
     await ref.set(locked);
   }
-
-  Future<void> setMode(int h, int f, Lamp lamp, LampMode mode) =>
-      _lamp(h, f, lamp.index).child('mode').set(lampModeValue(mode));
 
   // ----- Reading -----
 
@@ -358,7 +435,6 @@ class HomeRepository {
               order: lv['order'],
               locked: lv['locked'],
               lockstate: lv['lockstate'] == true,
-              mode: lampModeFrom(lv['mode']),
             ),
       ];
       final live = {for (final l in lamps) l.position};
@@ -404,6 +480,8 @@ class HomeRepository {
       index: h,
       name: (m['name'] ?? 'Home ${h + 1}').toString(),
       floors: floors,
+      simulatorOrder: m['simulatorOrder'],
+      simulatorState: m['simulatorState'] == true,
     );
   }
 }

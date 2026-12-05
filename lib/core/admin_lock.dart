@@ -17,7 +17,7 @@ import 'package:firebase_database/firebase_database.dart';
 /// - The same code works in every home, on that day only.
 /// - The day is the date in Algeria (UTC+1, no daylight saving), taken from
 ///   Firebase server time, so a wrong phone clock does not matter.
-/// - Salim and Karim get the code from the generator page.
+/// - The operator gets the code from the private generator page.
 class AdminLock {
   AdminLock({FirebaseDatabase? db, FirebaseAuth? auth})
       : _dbOverride = db,
@@ -31,8 +31,8 @@ class AdminLock {
   static const unlockFor = Duration(minutes: 5);
   static const digits = 8;
   static const defaultContact =
-      'To get today\'s operator code, contact Mr. Salim GHOGGALI '
-      '(+213 665 98 09 64) or Mr. Karim HADDAD (+213 674 43 45 78).';
+      'To get today\'s operator code, contact Mr. Karim HADDAD '
+      '(+213 674 43 45 78).';
 
   static const _shareA = String.fromEnvironment('OP_A');
   static const _shareB = String.fromEnvironment('OP_B');

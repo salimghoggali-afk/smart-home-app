@@ -15,16 +15,16 @@ ThemeData buildTheme(Brightness brightness) {
     brightness: brightness,
   );
   if (brightness == Brightness.light) {
-    // v1.7: a little darker than the default Material light tones, still light.
+    // v1.8: darker again (Salim asked twice), still a light theme.
     scheme = scheme.copyWith(
-      surface: const Color(0xFFE4EBE9),
-      surfaceContainerLowest: const Color(0xFFF4F7F6),
-      surfaceContainerLow: const Color(0xFFEDF2F1),
-      surfaceContainer: const Color(0xFFE2E9E7),
-      surfaceContainerHigh: const Color(0xFFD9E2E0),
-      surfaceContainerHighest: const Color(0xFFD0DAD8),
-      surfaceDim: const Color(0xFFCCD6D4),
-      surfaceBright: const Color(0xFFF1F5F4),
+      surface: const Color(0xFFCFD9D7),
+      surfaceContainerLowest: const Color(0xFFE6ECEB),
+      surfaceContainerLow: const Color(0xFFDCE4E2),
+      surfaceContainer: const Color(0xFFCCD7D5),
+      surfaceContainerHigh: const Color(0xFFC2CECC),
+      surfaceContainerHighest: const Color(0xFFB8C5C3),
+      surfaceDim: const Color(0xFFB4C1BF),
+      surfaceBright: const Color(0xFFE2E9E8),
     );
   }
   final base = ThemeData(
