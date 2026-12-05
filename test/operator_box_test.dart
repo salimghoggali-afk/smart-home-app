@@ -49,8 +49,8 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('How to get the code'), findsOneWidget);
-    expect(find.textContaining('+213 665 98 09 64'), findsOneWidget);
     expect(find.textContaining('+213 674 43 45 78'), findsOneWidget);
+    expect(find.textContaining('GHOGGALI'), findsNothing);
   });
 
   testWidgets('wrong code shows an error and keeps the box open', (t) async {

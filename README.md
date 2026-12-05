@@ -22,7 +22,7 @@ in the Realtime Database.
   `OP_B`, XOR gives the master). The file is kept with the signing key.
 - A build without the file still runs, but the Operator menu says the app has
   no operator key.
-- Salim and Karim read the code on the private "Operator Daily Code" page.
+- The operator reads the code on the private "Operator Daily Code" page.
 - Changing the key: make a new `operator-key.json`, release an update, and
   give the new master key to the code page. Old app versions keep the old key.
 - Code: `lib/core/admin_lock.dart`, tests: `test/admin_lock_test.dart`.

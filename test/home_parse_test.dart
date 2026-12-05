@@ -45,20 +45,22 @@ void main() {
     expect(room.subRooms.single.name, 'Bath');
     expect(f.allLampsOf(room).map((l) => l.name), ['Ceiling', 'Wall']);
     expect(f.freeLamps.map((l) => l.name), ['Spare']);
+    expect(f.roomOf(f.lamps[0])?.name, 'Bedroom 1');
+    expect(f.roomOf(f.lamps[1])?.name, 'Bath');
+    expect(f.roomOf(f.lamps[2]), isNull);
+    expect(f.allRooms.map((r) => r.name), ['Bedroom 1', 'Bath']);
   });
 
   test('lamp state, pending order and lock', () {
     final f = HomeRepository.parseHomes(raw).single.floors.single;
     final ceiling = f.lamps[0];
     expect(ceiling.state, 60);
-    expect(ceiling.mode, LampMode.dimmer);
     expect(ceiling.pendingLevel, isNull);
     expect(ceiling.lockstate, isTrue);
     final wall = f.lamps[1];
     expect(wall.position, 3);
     expect(wall.pendingLevel, 100);
     expect(wall.pendingLock, isNull);
-    expect(wall.mode, LampMode.onOff);
   });
 
   test('reads map-shaped lists too', () {

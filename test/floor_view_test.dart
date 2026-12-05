@@ -21,10 +21,6 @@ class _FakeRepo extends HomeRepository {
   @override
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async =>
       sent.add('lock ${lamp.name} $locked');
-
-  @override
-  Future<void> setMode(int h, int f, Lamp lamp, LampMode mode) async =>
-      sent.add('mode ${lamp.name} ${mode.name}');
 }
 
 final _raw = [
@@ -92,9 +88,23 @@ void main() {
       await t.pumpAndSettle();
       expect(repo.sent, contains('level Ceiling 0'));
 
-      await t.tap(find.text('On / Off').first);
+      // Every lamp is a dimmer: no On / Off choice any more.
+      expect(find.text('On / Off'), findsNothing);
+      expect(find.byType(Slider), findsNWidgets(3));
+
+      // Mirror was asked 100% but the board says 0: the slider shows 0.
+      final mirror = t.widget<Slider>(find.byType(Slider).at(2));
+      expect(mirror.value, 0);
+
+      // Dragging sends the order; the slider then goes back to the state.
+      await t.drag(find.byType(Slider).at(1), const Offset(150, 0));
       await t.pumpAndSettle();
-      expect(repo.sent.last, startsWith('mode '));
+      expect(repo.sent.last, startsWith('level Bedside lamp with a long name '));
+      expect(t.widget<Slider>(find.byType(Slider).at(1)).value, 0);
+
+      // After a few seconds without an answer the tile says so.
+      await t.pump(const Duration(seconds: 7));
+      expect(find.textContaining('did not answer'), findsWidgets);
     });
   }
 }

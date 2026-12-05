@@ -145,7 +145,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 letterSpacing: 2,
                                 fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
-                        Text('Mr. Salim GHOGGALI  &  Mr. Karim HADDAD',
+                        Text('Mr. Karim HADDAD',
                             textAlign: TextAlign.center,
                             style: text.bodyMedium?.copyWith(
                                 color: Colors.white.withValues(alpha: 0.85),

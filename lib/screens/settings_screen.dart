@@ -10,7 +10,7 @@ import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
 
-const appVersion = '1.7.0';
+const appVersion = '1.8.0';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;
@@ -172,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ListTile(
               leading: Icon(Icons.design_services_outlined),
               title: Text('Designed by'),
-              subtitle: Text('Mr. Salim GHOGGALI and Mr. Karim HADDAD'),
+              subtitle: Text('Mr. Karim HADDAD'),
             ),
           ]),
         ),
