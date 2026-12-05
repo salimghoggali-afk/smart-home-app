@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/display_settings.dart';
@@ -471,14 +472,23 @@ class _SimulatorCardState extends State<SimulatorCard> {
     } else if (pending != null) {
       status = pending ? 'Starting...' : 'Stopping...';
     } else {
-      status = on ? 'On: lights move as if someone is home' : 'Off';
+      status = on ? 'On · hold to stop' : 'Off · hold to start';
     }
     return Material(
       color: on ? p.tileOn : p.tileOff,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
+        // Long press only, so a pocket touch or a quick tap never changes it.
+        onTap: () => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(on
+                  ? 'Hold the button to stop the presence simulator.'
+                  : 'Hold the button to start the presence simulator.'))),
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
           widget.onSet(!on);
           setState(_startWait);
         },

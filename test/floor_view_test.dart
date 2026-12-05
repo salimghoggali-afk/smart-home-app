@@ -120,7 +120,13 @@ void main() {
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
     // (pumpAndSettle already waited past the 6 s answer time.)
     expect(find.text('The board did not answer.'), findsOneWidget);
+    // A short tap only shows a hint.
     await t.tap(find.text('Presence simulator'));
+    await t.pump();
+    expect(repo.sent.where((x) => x.startsWith('simulator')), isEmpty);
+    expect(find.textContaining('Hold the button'), findsOneWidget);
+    // A long press sends the order.
+    await t.longPress(find.text('Presence simulator'));
     await t.pump();
     expect(repo.sent.last, 'simulator true');
     expect(find.text('Starting...'), findsOneWidget);
