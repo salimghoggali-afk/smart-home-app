@@ -505,10 +505,14 @@ class _SimulatorCardState extends State<SimulatorCard> {
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: on ? FloorPalette.warm : p.off,
+                // Red while the simulator runs, so it is seen at once.
+                color: on ? const Color(0xFFD32F2F) : p.off,
+                boxShadow: on
+                    ? const [BoxShadow(color: Color(0x80D32F2F), blurRadius: 10)]
+                    : null,
               ),
               child: Icon(Icons.person_pin_circle_rounded,
-                  color: on ? FloorPalette.onWarm : p.offIcon),
+                  color: on ? Colors.white : p.offIcon),
             ),
             const SizedBox(width: 12),
             Expanded(
