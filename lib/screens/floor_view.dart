@@ -384,6 +384,12 @@ class _FloorPage extends StatelessWidget {
             label: locked == 0 ? 'No switch locked' : '$locked locked',
           ),
         ]),
+        const SizedBox(height: 12),
+        SimulatorCard(
+          key: ValueKey('sim${home.index}'),
+          home: home,
+          onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
+        ),
         const SizedBox(height: 18),
         if (home.floors.isEmpty)
           Text('No floors yet. Add them in Operator > Configuration.',
@@ -401,6 +407,134 @@ class _FloorPage extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The presence simulator of the home: one button. It shows only what the
+/// board answers (`simulatorState`); a tap writes `simulatorOrder`.
+class SimulatorCard extends StatefulWidget {
+  const SimulatorCard({super.key, required this.home, required this.onSet});
+  final Home home;
+  final ValueChanged<bool> onSet;
+
+  @override
+  State<SimulatorCard> createState() => _SimulatorCardState();
+}
+
+class _SimulatorCardState extends State<SimulatorCard> {
+  static const _answerWait = Duration(seconds: 6);
+  Timer? _timer;
+  bool _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.home.pendingSimulator != null) _startWait();
+  }
+
+  @override
+  void didUpdateWidget(SimulatorCard old) {
+    super.didUpdateWidget(old);
+    final waiting = widget.home.pendingSimulator != null;
+    if (!waiting) {
+      _timer?.cancel();
+      _late = false;
+    } else if (old.home.pendingSimulator == null ||
+        old.home.simulatorOrder != widget.home.simulatorOrder) {
+      _startWait();
+    }
+  }
+
+  void _startWait() {
+    _timer?.cancel();
+    _late = false;
+    _timer = Timer(_answerWait, () {
+      if (mounted) setState(() => _late = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = FloorPalette.of(context);
+    final on = widget.home.simulatorState;
+    final pending = widget.home.pendingSimulator;
+    final String status;
+    if (pending != null && _late) {
+      status = 'The board did not answer.';
+    } else if (pending != null) {
+      status = pending ? 'Starting...' : 'Stopping...';
+    } else {
+      status = on ? 'On: lights move as if someone is home' : 'Off';
+    }
+    return Material(
+      color: on ? p.tileOn : p.tileOff,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          widget.onSet(!on);
+          setState(_startWait);
+        },
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: on ? const Color(0x55FFC857) : p.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? FloorPalette.warm : p.off,
+              ),
+              child: Icon(Icons.person_pin_circle_rounded,
+                  color: on ? FloorPalette.onWarm : p.offIcon),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Presence simulator',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.ink)),
+                const SizedBox(height: 2),
+                Text(status,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: pending != null && _late
+                            ? Theme.of(context).colorScheme.error
+                            : pending != null
+                                ? const Color(0xFFB7791F)
+                                : p.muted)),
+              ]),
+            ),
+            if (pending != null && !_late)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+              ),
+            // Shows the board's answer only, so it is not tappable itself.
+            IgnorePointer(
+              child: Switch(
+                value: on,
+                activeThumbColor: FloorPalette.onWarm,
+                activeTrackColor: FloorPalette.warm,
+                onChanged: (_) {},
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -955,7 +1089,7 @@ class _LampTileState extends State<LampTile> {
             child: GestureDetector(
               onTap: () {
                 widget.onLevel(on ? 0 : 100);
-                _startWait();
+                setState(_startWait);
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -1006,7 +1140,7 @@ class _LampTileState extends State<LampTile> {
             child: InkResponse(
               onTap: () {
                 widget.onLock(!l.lockstate);
-                _startWait();
+                setState(_startWait);
               },
               radius: 24,
               child: SizedBox(
@@ -1045,7 +1179,7 @@ class _LampTileState extends State<LampTile> {
             onChangeEnd: (v) {
               setState(() => _drag = null);
               widget.onLevel(v.round());
-              _startWait();
+              setState(_startWait);
             },
           ),
         ),

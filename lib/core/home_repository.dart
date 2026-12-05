@@ -145,11 +145,41 @@ class Floor {
 }
 
 class Home {
-  Home({required this.id, required this.name, required this.floors, this.index = 0});
+  Home({
+    required this.id,
+    required this.name,
+    required this.floors,
+    this.index = 0,
+    this.simulatorOrder,
+    this.simulatorState = false,
+  });
   final String id;
   final String name;
   final int index;
   final List<Floor> floors;
+
+  /// Presence simulator: the app writes `simulatorOrder` ("none", then true
+  /// or false); the board answers in `simulatorState` (true or false).
+  final Object? simulatorOrder;
+  final bool simulatorState;
+
+  /// The simulator state the app last asked for, when the board has not
+  /// confirmed it yet.
+  bool? get pendingSimulator {
+    final o = simulatorOrder;
+    if (o is bool && o != simulatorState) return o;
+    return null;
+  }
+
+  /// The same home with other floors (used by the per-phone filter).
+  Home withFloors(List<Floor> f) => Home(
+        id: id,
+        name: name,
+        floors: f,
+        index: index,
+        simulatorOrder: simulatorOrder,
+        simulatorState: simulatorState,
+      );
 
   int get roomCount => floors.fold(0, (n, f) => n + f.rooms.length);
   int get lampCount => floors.fold(0, (n, f) => n + f.lamps.length);
@@ -159,7 +189,7 @@ class Home {
 ///
 /// Layout (lists, so the board can find things by number; items are never
 /// deleted, only marked `archived: true`, so numbers never move):
-///   homes/{h}: name, createdAt, createdBy
+///   homes/{h}: name, createdAt, createdBy, simulatorOrder, simulatorState
 ///   homes/{h}/floors/{f}: name
 ///   homes/{h}/floors/{f}/lamps/{l}: name, order, state, locked, lockstate, mode
 ///   homes/{h}/floors/{f}/rooms/{r}: name, type, lamps/{i}/position
@@ -198,6 +228,8 @@ class HomeRepository {
       'name': name.trim(),
       'createdAt': ServerValue.timestamp,
       'createdBy': uid,
+      'simulatorOrder': 'none',
+      'simulatorState': false,
       if (floors.isNotEmpty)
         'floors': {
           for (var i = 0; i < floors.length; i++) '$i': {'name': floors[i]},
@@ -336,6 +368,14 @@ class HomeRepository {
     await ref.set(level.clamp(0, 100));
   }
 
+  /// Asks the board to start (true) or stop (false) the presence simulator
+  /// of the home: writes "none", then the boolean.
+  Future<void> setSimulator(int h, bool on) async {
+    final ref = _home(h).child('simulatorOrder');
+    await ref.set('none');
+    await ref.set(on);
+  }
+
   /// Asks the board to ignore (true) or obey (false) the wall switch.
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async {
     final ref = _lamp(h, f, lamp.index).child('locked');
@@ -440,6 +480,8 @@ class HomeRepository {
       index: h,
       name: (m['name'] ?? 'Home ${h + 1}').toString(),
       floors: floors,
+      simulatorOrder: m['simulatorOrder'],
+      simulatorState: m['simulatorState'] == true,
     );
   }
 }

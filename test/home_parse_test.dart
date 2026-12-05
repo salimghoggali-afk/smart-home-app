@@ -63,6 +63,19 @@ void main() {
     expect(wall.pendingLock, isNull);
   });
 
+  test('presence simulator fields', () {
+    final h = HomeRepository.parseHomes([
+      {'name': 'A', 'simulatorOrder': true, 'simulatorState': false},
+      {'name': 'B', 'simulatorOrder': 'none', 'simulatorState': true},
+      {'name': 'C'},
+    ]);
+    expect(h[0].pendingSimulator, isTrue);
+    expect(h[1].simulatorState, isTrue);
+    expect(h[1].pendingSimulator, isNull);
+    expect(h[2].simulatorState, isFalse);
+    expect(h[0].withFloors([]).pendingSimulator, isTrue);
+  });
+
   test('reads map-shaped lists too', () {
     final homes = HomeRepository.parseHomes({
       '0': {'name': 'A'},

@@ -19,6 +19,9 @@ class _FakeRepo extends HomeRepository {
       sent.add('level ${lamp.name} $level');
 
   @override
+  Future<void> setSimulator(int h, bool on) async => sent.add('simulator $on');
+
+  @override
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async =>
       sent.add('lock ${lamp.name} $locked');
 }
@@ -26,6 +29,8 @@ class _FakeRepo extends HomeRepository {
 final _raw = [
   {
     'name': 'Villa',
+    'simulatorOrder': true,
+    'simulatorState': false,
     'floors': [
       {
         'name': 'Ground floor',
@@ -107,4 +112,18 @@ void main() {
       expect(find.textContaining('did not answer'), findsWidgets);
     });
   }
+
+  testWidgets('presence simulator shows the board state and sends the order', (t) async {
+    final repo = await _pump(t, Brightness.light);
+    expect(find.text('Presence simulator'), findsOneWidget);
+    // Order true but the board still says false: the switch shows off.
+    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+    // (pumpAndSettle already waited past the 6 s answer time.)
+    expect(find.text('The board did not answer.'), findsOneWidget);
+    await t.tap(find.text('Presence simulator'));
+    await t.pump();
+    expect(repo.sent.last, 'simulator true');
+    expect(find.text('Starting...'), findsOneWidget);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
 }
