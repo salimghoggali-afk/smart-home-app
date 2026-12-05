@@ -472,7 +472,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
     } else if (pending != null) {
       status = pending ? 'Starting...' : 'Stopping...';
     } else {
-      status = on ? 'On · hold to stop' : 'Off · hold to start';
+      status = on ? 'On' : 'Off';
     }
     return Material(
       color: on ? p.tileOn : p.tileOff,
@@ -484,6 +484,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
               duration: const Duration(seconds: 2),
+              backgroundColor: Theme.of(context).colorScheme.error,
               content: Text(on
                   ? 'Hold the button to stop the presence simulator.'
                   : 'Hold the button to start the presence simulator.'))),
@@ -523,6 +524,20 @@ class _SimulatorCardState extends State<SimulatorCard> {
                             : pending != null
                                 ? const Color(0xFFB7791F)
                                 : p.muted)),
+                if (pending == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      Icon(Icons.touch_app_rounded,
+                          size: 14, color: Theme.of(context).colorScheme.error),
+                      const SizedBox(width: 4),
+                      Text(on ? 'Hold to stop' : 'Hold to start',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.error)),
+                    ]),
+                  ),
               ]),
             ),
             if (pending != null && !_late)

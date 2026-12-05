@@ -125,6 +125,7 @@ void main() {
     await t.pump();
     expect(repo.sent.where((x) => x.startsWith('simulator')), isEmpty);
     expect(find.textContaining('Hold the button'), findsOneWidget);
+    expect(find.text('Hold to start'), findsNothing); // waiting, hint hidden
     // A long press sends the order.
     await t.longPress(find.text('Presence simulator'));
     await t.pump();
