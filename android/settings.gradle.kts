@@ -24,3 +24,4 @@ plugins {
 }
 
 include(":app")
+include(":esp_provisioning")

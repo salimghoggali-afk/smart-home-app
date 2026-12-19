@@ -69,3 +69,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Espressif BLE provisioning (Security 2), built from source in ../esp_provisioning.
+    implementation(project(":esp_provisioning"))
+    implementation("androidx.core:core:1.13.1")
+}

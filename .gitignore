@@ -49,3 +49,4 @@ app.*.map.json
 
 # Operator master key halves: never commit
 operator-key.json
+board-pop-key.json

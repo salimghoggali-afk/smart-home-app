@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/board_repository.dart';
 import '../core/display_settings.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
@@ -120,11 +121,13 @@ class FloorHomeView extends StatefulWidget {
   const FloorHomeView({
     super.key,
     required this.repo,
+    required this.boards,
     required this.isOwner,
     required this.onConfigure,
   });
 
   final HomeRepository repo;
+  final BoardMonitor boards;
   final bool isOwner;
   final VoidCallback onConfigure;
 
@@ -179,7 +182,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([_vis, _homes]),
+      listenable: Listenable.merge([_vis, _homes, widget.boards]),
       builder: (context, _) {
         final all = _homes.value;
         if (all == null) return const Center(child: CircularProgressIndicator());
@@ -226,6 +229,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
           onPickHome: () => _pickHome(shown),
           onOpen: (floor, room) => _openRoom(home.index, floor.index, room.id),
           repo: widget.repo,
+          boards: widget.boards,
         );
       },
     );
@@ -323,6 +327,7 @@ class _FloorPage extends StatelessWidget {
     required this.onPickHome,
     required this.onOpen,
     required this.repo,
+    required this.boards,
   });
 
   final Home home;
@@ -332,6 +337,7 @@ class _FloorPage extends StatelessWidget {
   final VoidCallback onPickHome;
   final void Function(Floor, Room) onOpen;
   final HomeRepository repo;
+  final BoardMonitor boards;
 
   @override
   Widget build(BuildContext context) {
@@ -342,6 +348,9 @@ class _FloorPage extends StatelessWidget {
     final locked = allLamps.where((l) => l.lockstate).length;
     final floor = home.floors.isEmpty ? null : home.floors[floorIndex];
     final display = DisplaySettings.instance;
+    final sim = SimulatorSummary.of(home, boards);
+    final status = floor == null ? null : boards.floorStatus(home.index, floor.index);
+    final offline = status != null && !status.online;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
@@ -388,7 +397,7 @@ class _FloorPage extends StatelessWidget {
         const SizedBox(height: 12),
         SimulatorCard(
           key: ValueKey('sim${home.index}'),
-          home: home,
+          sim: sim,
           onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
         ),
         const SizedBox(height: 18),
@@ -396,14 +405,31 @@ class _FloorPage extends StatelessWidget {
           Text('No floors yet. Add them in Operator > Configuration.',
               style: text.bodyMedium?.copyWith(color: p.muted))
         else ...[
-          _FloorTabs(home: home, selected: floorIndex, onSelect: onFloor),
+          _FloorTabs(
+            home: home,
+            selected: floorIndex,
+            onSelect: onFloor,
+            status: (f) => boards.floorStatus(home.index, f.index),
+          ),
           const SizedBox(height: 16),
+          if (offline) ...[
+            OfflineBoardNotice(lastSeen: status.lastSeen),
+            const SizedBox(height: 12),
+          ],
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: _RoomGrid(
-              key: ValueKey(floor!.id),
-              floor: floor,
-              onOpen: (r) => onOpen(floor, r),
+            // Greyed and not tappable while the floor's board is offline:
+            // orders would not be carried out.
+            child: IgnorePointer(
+              key: ValueKey('${floor!.id}/$offline'),
+              ignoring: offline,
+              child: Opacity(
+                opacity: offline ? 0.4 : 1,
+                child: _RoomGrid(
+                  floor: floor,
+                  onOpen: (r) => onOpen(floor, r),
+                ),
+              ),
             ),
           ),
         ],
@@ -412,11 +438,82 @@ class _FloorPage extends StatelessWidget {
   }
 }
 
+/// What the floors' boards say about the presence simulator of a home
+/// (APP_SPEC v1.1: one order per home, one state per floor).
+class SimulatorSummary {
+  const SimulatorSummary({
+    required this.order,
+    required this.on,
+    required this.total,
+    this.offline = const [],
+  });
+
+  /// homes/{h}/simulatorOrder as written by the app.
+  final Object? order;
+
+  /// Floors counted (connected boards) and how many of them say on.
+  final int on;
+  final int total;
+
+  /// Names of the floors whose board is not connected.
+  final List<String> offline;
+
+  bool get allOn => total > 0 && on == total;
+  bool get partial => on > 0 && on < total;
+
+  /// The value the app last asked for, while the boards do not all agree.
+  bool? get pending {
+    final o = order;
+    if (o is! bool || total == 0) return null;
+    if (partial || o != allOn) return o;
+    return null;
+  }
+
+  static SimulatorSummary of(Home home, BoardMonitor boards) {
+    final withBoard = [
+      for (final f in home.floors)
+        if (boards.floorStatus(home.index, f.index) != null) f,
+    ];
+    if (withBoard.isNotEmpty) {
+      final counted = <Floor>[];
+      final offline = <String>[];
+      for (final f in withBoard) {
+        if (boards.floorStatus(home.index, f.index)!.online) {
+          counted.add(f);
+        } else {
+          offline.add(f.name);
+        }
+      }
+      return SimulatorSummary(
+        order: home.simulatorOrder,
+        on: counted.where((f) => f.simulatorState == true).length,
+        total: counted.length,
+        offline: offline,
+      );
+    }
+    // No board records yet: use what boards wrote, per floor if any.
+    final answered = [for (final f in home.floors) if (f.simulatorState != null) f];
+    if (answered.isNotEmpty) {
+      return SimulatorSummary(
+        order: home.simulatorOrder,
+        on: answered.where((f) => f.simulatorState == true).length,
+        total: answered.length,
+      );
+    }
+    return SimulatorSummary(
+      order: home.simulatorOrder,
+      on: home.simulatorState ? 1 : 0,
+      total: 1,
+    );
+  }
+}
+
 /// The presence simulator of the home: one button. It shows only what the
-/// board answers (`simulatorState`); a tap writes `simulatorOrder`.
+/// boards answer (each floor's `simulatorState`); a long press writes the
+/// home's `simulatorOrder`.
 class SimulatorCard extends StatefulWidget {
-  const SimulatorCard({super.key, required this.home, required this.onSet});
-  final Home home;
+  const SimulatorCard({super.key, required this.sim, required this.onSet});
+  final SimulatorSummary sim;
   final ValueChanged<bool> onSet;
 
   @override
@@ -425,24 +522,24 @@ class SimulatorCard extends StatefulWidget {
 
 class _SimulatorCardState extends State<SimulatorCard> {
   static const _answerWait = Duration(seconds: 6);
+  static const _partColor = Color(0xFFEF6C00);
   Timer? _timer;
   bool _late = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.home.pendingSimulator != null) _startWait();
+    if (widget.sim.pending != null) _startWait();
   }
 
   @override
   void didUpdateWidget(SimulatorCard old) {
     super.didUpdateWidget(old);
-    final waiting = widget.home.pendingSimulator != null;
+    final waiting = widget.sim.pending != null;
     if (!waiting) {
       _timer?.cancel();
       _late = false;
-    } else if (old.home.pendingSimulator == null ||
-        old.home.simulatorOrder != widget.home.simulatorOrder) {
+    } else if (old.sim.pending == null || old.sim.order != widget.sim.order) {
       _startWait();
     }
   }
@@ -464,18 +561,29 @@ class _SimulatorCardState extends State<SimulatorCard> {
   @override
   Widget build(BuildContext context) {
     final p = FloorPalette.of(context);
-    final on = widget.home.simulatorState;
-    final pending = widget.home.pendingSimulator;
+    final sim = widget.sim;
+    final error = Theme.of(context).colorScheme.error;
+    final on = sim.allOn;
+    final part = sim.partial;
+    final pending = sim.pending;
+    // A long press on a partly-on home sends the last order again to every
+    // floor; otherwise it switches.
+    final target = part ? (sim.order is bool ? sim.order as bool : true) : !on;
     final String status;
     if (pending != null && _late) {
-      status = 'The board did not answer.';
+      status = part ? 'Not every floor answered.' : 'The board did not answer.';
     } else if (pending != null) {
       status = pending ? 'Starting...' : 'Stopping...';
+    } else if (sim.total == 0) {
+      status = 'Boards not connected';
+    } else if (part) {
+      status = 'Partly on, ${sim.on} of ${sim.total} floors';
     } else {
       status = on ? 'On' : 'Off';
     }
+    final hint = part ? 'Hold to send again' : (on ? 'Hold to stop' : 'Hold to start');
     return Material(
-      color: on ? p.tileOn : p.tileOff,
+      color: on || part ? p.tileOn : p.tileOff,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -484,20 +592,22 @@ class _SimulatorCardState extends State<SimulatorCard> {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
               duration: const Duration(seconds: 2),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              content: Text(on
-                  ? 'Hold the button to stop the presence simulator.'
-                  : 'Hold the button to start the presence simulator.'))),
+              backgroundColor: error,
+              content: Text(part
+                  ? 'Hold the button to send the order again to every floor.'
+                  : on
+                      ? 'Hold the button to stop the presence simulator.'
+                      : 'Hold the button to start the presence simulator.'))),
         onLongPress: () {
           HapticFeedback.mediumImpact();
-          widget.onSet(!on);
+          widget.onSet(target);
           setState(_startWait);
         },
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: on ? const Color(0x55FFC857) : p.line),
+            border: Border.all(color: on || part ? const Color(0x55FFC857) : p.line),
           ),
           child: Row(children: [
             Container(
@@ -505,14 +615,21 @@ class _SimulatorCardState extends State<SimulatorCard> {
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                // Red while the simulator runs, so it is seen at once.
-                color: on ? const Color(0xFFD32F2F) : p.off,
+                // Red while the simulator runs, orange when only some floors
+                // run it, so it is seen at once.
+                color: on
+                    ? const Color(0xFFD32F2F)
+                    : part
+                        ? _partColor
+                        : p.off,
                 boxShadow: on
                     ? const [BoxShadow(color: Color(0x80D32F2F), blurRadius: 10)]
-                    : null,
+                    : part
+                        ? const [BoxShadow(color: Color(0x80EF6C00), blurRadius: 10)]
+                        : null,
               ),
               child: Icon(Icons.person_pin_circle_rounded,
-                  color: on ? Colors.white : p.offIcon),
+                  color: on || part ? Colors.white : p.offIcon),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -523,23 +640,31 @@ class _SimulatorCardState extends State<SimulatorCard> {
                 Text(status,
                     style: TextStyle(
                         fontSize: 12,
+                        fontWeight: part && pending == null ? FontWeight.w700 : null,
                         color: pending != null && _late
-                            ? Theme.of(context).colorScheme.error
+                            ? error
                             : pending != null
                                 ? const Color(0xFFB7791F)
-                                : p.muted)),
+                                : part
+                                    ? _partColor
+                                    : p.muted)),
+                if (sim.offline.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Not connected: ${sim.offline.join(', ')}',
+                        style: TextStyle(fontSize: 12, color: error)),
+                  ),
                 if (pending == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Row(children: [
-                      Icon(Icons.touch_app_rounded,
-                          size: 14, color: Theme.of(context).colorScheme.error),
+                      Icon(Icons.touch_app_rounded, size: 14, color: error),
                       const SizedBox(width: 4),
-                      Text(on ? 'Hold to stop' : 'Hold to start',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Theme.of(context).colorScheme.error)),
+                      Flexible(
+                        child: Text(hint,
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700, color: error)),
+                      ),
                     ]),
                   ),
               ]),
@@ -552,7 +677,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
               ),
-            // Shows the board's answer only, so it is not tappable itself.
+            // Shows the boards' answer only, so it is not tappable itself.
             IgnorePointer(
               child: Switch(
                 value: on,
@@ -564,6 +689,45 @@ class _SimulatorCardState extends State<SimulatorCard> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Red notice above the rooms of a floor whose board is not connected.
+class OfflineBoardNotice extends StatelessWidget {
+  const OfflineBoardNotice({super.key, this.lastSeen});
+  final DateTime? lastSeen;
+
+  static String since(DateTime? t) {
+    if (t == null) return 'has not connected yet';
+    final l = t.toLocal();
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final time = '${two(l.hour)}:${two(l.minute)}';
+    final today = l.year == now.year && l.month == now.month && l.day == now.day;
+    return today ? 'offline since $time' : 'offline since ${two(l.day)}/${two(l.month)} $time';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(children: [
+        Icon(Icons.cloud_off_rounded, color: scheme.onErrorContainer),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'The board of this floor is ${since(lastSeen)}. '
+            'Orders won\'t be carried out.',
+            style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -599,10 +763,18 @@ class _Chip extends StatelessWidget {
 }
 
 class _FloorTabs extends StatelessWidget {
-  const _FloorTabs({required this.home, required this.selected, required this.onSelect});
+  const _FloorTabs({
+    required this.home,
+    required this.selected,
+    required this.onSelect,
+    required this.status,
+  });
   final Home home;
   final int selected;
   final ValueChanged<int> onSelect;
+
+  /// The floor's board, or null when it has none.
+  final FloorBoardStatus? Function(Floor) status;
 
   @override
   Widget build(BuildContext context) {
@@ -622,6 +794,7 @@ class _FloorTabs extends StatelessWidget {
 
   Widget _tab(BuildContext context, FloorPalette p, Floor f, bool sel, VoidCallback tap) {
     final on = f.lamps.where((l) => l.isOn).length;
+    final board = status(f);
     return GestureDetector(
       onTap: tap,
       child: AnimatedContainer(
@@ -635,6 +808,21 @@ class _FloorTabs extends StatelessWidget {
               : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
+          // Green: the floor's board is connected. Red: it is not.
+          if (board != null) ...[
+            Tooltip(
+              message: board.online ? 'Board connected' : 'Board not connected',
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: board.online ? const Color(0xFF2E9E4F) : const Color(0xFFD32F2F),
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
           Text(f.name,
               style: TextStyle(
                   color: sel ? p.ink : p.muted,
@@ -657,7 +845,7 @@ class _FloorTabs extends StatelessWidget {
 }
 
 class _RoomGrid extends StatelessWidget {
-  const _RoomGrid({super.key, required this.floor, required this.onOpen});
+  const _RoomGrid({required this.floor, required this.onOpen});
   final Floor floor;
   final ValueChanged<Room> onOpen;
 

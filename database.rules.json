@@ -29,6 +29,7 @@
       "$home": {
         "floors": {
           "$floor": {
+            ".read": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor",
             "lamps": {
               "$lamp": {
                 "order": {
@@ -44,26 +45,81 @@
                   ".validate": "newData.val() === 'dimmer' || newData.val() === 'switch'"
                 },
                 "state": {
-                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+                  ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor && data.parent().exists()",
                   ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
                 },
                 "lockstate": {
-                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+                  ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor && data.parent().exists()",
                   ".validate": "newData.isBoolean()"
                 }
               }
+            },
+            "simulatorState": {
+              ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor && data.parent().exists()",
+              ".validate": "newData.isBoolean()"
             }
           }
         },
         "simulatorOrder": {
+          ".read": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home",
           ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
           ".validate": "newData.val() === 'none' || newData.isBoolean()"
+        }
+      }
+    },
+    "boards": {
+      ".read": "auth != null && (root.child('owner').val() === auth.uid || root.child('members').child(auth.uid).val() === true)",
+      "$board": {
+        ".read": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board",
+        ".write": "auth != null && root.child('owner').val() === auth.uid",
+        "cmd": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid || (auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists() && newData.val() === 'none')",
+          ".validate": "newData.isString() && newData.val().matches(/^(none|reboot|factory_reset|identify|ota)$/)"
         },
-        "simulatorState": {
-          ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+        "cmdAck": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "fw": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "online": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isBoolean()"
+        },
+        "lastSeen": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "rssi": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "uptime": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "lamps": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "stmLink": {
+          ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('boardId').val() === $board && data.parent().exists()",
           ".validate": "newData.isBoolean()"
         }
       }
+    },
+    "boardAccounts": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$account": {
+        ".read": "auth != null && auth.uid === $account",
+        ".write": "auth != null && root.child('owner').val() === auth.uid"
+      }
+    },
+    "firmware": {
+      ".read": "auth != null",
+      ".write": false
     }
   }
 }

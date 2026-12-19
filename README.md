@@ -50,9 +50,42 @@ Lamp fields:
 
 Shutters (`volets`) are not in the app yet.
 
+## Master boards (v2.0, APP_SPEC v1.1)
+
+One ESP32-S3 master board per floor. The contract with the firmware is
+APP_SPEC v1.1 (kept with the project files).
+
+```
+homes/{h}/simulatorOrder               app: "none", then true/false
+homes/{h}/floors/{f}/simulatorState    the floor's board: true/false
+boards/{boardId}                       home, floor, name, account (app, owner)
+                                       fw, online, lastSeen, rssi, uptime,
+                                       lamps, stmLink, cmdAck (board)
+                                       cmd (app: "none" then reboot,
+                                       factory_reset, identify, ota)
+boardAccounts/{uid}                    home, floor (strings), boardId (owner)
+```
+
+- Each board has its own sign-in account, made by the app at setup
+  (`<boardId>.<random>@board.invalid`, random password, never stored). The
+  rules let that account read its own floor and write only `state`,
+  `lockstate` and `simulatorState` there, plus its own status fields.
+  Phones (members) cannot write those board answers.
+- A board is offline when `lastSeen` is older than 3 minutes (server time).
+- Bluetooth setup: Espressif unified provisioning, Security 2, user
+  `wifiprov`. PoP = first 16 hex of `HMAC-SHA256(POP_SECRET,
+  "shm-pop-v1|" + boardId)`. POP_SECRET is not in this repository: the build
+  gets it as `POP_A` / `POP_B` halves from `board-pop-key.json`.
+- Android side: `android/app/.../BoardBle.kt` (channel `myhome/board_ble`)
+  over Espressif's library built from source in `android/esp_provisioning`.
+- Screens: Operator > Boards (add, move, restart, identify, factory reset),
+  Settings > Board Wi-Fi (Wi-Fi only).
+
 ## Database rules
 
 Paste `database.rules.json` into Firebase console > Realtime Database > Rules.
+`tool/rules-test` checks them on the Firebase emulator (`npm install`, then
+`npm test`; firebase-tools 14 works with Java 21).
 
 ## Build
 
@@ -60,8 +93,11 @@ Paste `database.rules.json` into Firebase console > Realtime Database > Rules.
 flutter pub get
 flutter test
 flutter build apk --release --obfuscate --split-debug-info=build/debug-info \
-  --dart-define-from-file=/path/to/operator-key.json
+  --dart-define-from-file=/path/to/build-keys.json
 ```
+
+`build-keys.json` = the keys of `operator-key.json` (`OP_A`, `OP_B`) and
+`board-pop-key.json` (`POP_A`, `POP_B`) in one file.
 
 Release signing needs `android/key.properties` and the keystore, which are kept
 outside the repository.

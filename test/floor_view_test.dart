@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smarthome/core/board_repository.dart';
 import 'package:smarthome/core/home_repository.dart';
 import 'package:smarthome/core/visibility_settings.dart';
 import 'package:smarthome/screens/floor_view.dart';
@@ -25,6 +26,17 @@ class _FakeRepo extends HomeRepository {
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async =>
       sent.add('lock ${lamp.name} $locked');
 }
+
+class _FakeBoards extends BoardRepository {
+  _FakeBoards(this.boards);
+  final List<Board> boards;
+  @override
+  Stream<List<Board>> watchBoards() => Stream.value(boards);
+  @override
+  Stream<int> watchServerOffset() => Stream.value(0);
+}
+
+int get _now => DateTime.now().millisecondsSinceEpoch;
 
 final _raw = [
   {
@@ -58,17 +70,20 @@ final _raw = [
   },
 ];
 
-Future<_FakeRepo> _pump(WidgetTester t, Brightness b) async {
+Future<_FakeRepo> _pump(WidgetTester t, Brightness b,
+    {Object? raw, List<Board> boards = const []}) async {
   SharedPreferences.setMockInitialValues({});
   await VisibilitySettings.instance.load('test');
   t.view.physicalSize = const Size(360 * 3, 760 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
-  final repo = _FakeRepo(_raw);
+  final repo = _FakeRepo(raw ?? _raw);
+  final monitor = BoardMonitor(_FakeBoards(boards), tick: null);
+  addTearDown(monitor.dispose);
   await t.pumpWidget(MaterialApp(
     theme: buildTheme(b),
     home: Scaffold(
-      body: FloorHomeView(repo: repo, isOwner: true, onConfigure: () {}),
+      body: FloorHomeView(repo: repo, boards: monitor, isOwner: true, onConfigure: () {}),
     ),
   ));
   await t.pumpAndSettle();
@@ -132,5 +147,67 @@ void main() {
     expect(repo.sent.last, 'simulator true');
     expect(find.text('Starting...'), findsOneWidget);
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
+  testWidgets('floor tabs show the board dot; an offline floor is greyed', (t) async {
+    await _pump(t, Brightness.light, boards: [
+      Board(id: 'shm-000000000001', home: 0, floor: 0, lastSeen: _now - 10 * 60 * 1000),
+      Board(id: 'shm-000000000002', home: 0, floor: 1, lastSeen: _now - 30 * 1000),
+    ]);
+    expect(find.byTooltip('Board not connected'), findsOneWidget);
+    expect(find.byTooltip('Board connected'), findsOneWidget);
+    expect(find.textContaining('The board of this floor is offline since'), findsOneWidget);
+    expect(find.textContaining('Not connected: Ground floor'), findsOneWidget);
+    // Rooms of the offline floor cannot be opened.
+    await t.tap(find.text('Chambre 1'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(find.text('All off'), findsNothing); // the room sheet did not open
+    // The connected floor has no notice.
+    await t.ensureVisible(find.text('First floor'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('First floor'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('The board of this floor is'), findsNothing);
+  });
+
+  testWidgets('simulator: one order, a state per floor, partly on', (t) async {
+    final raw = [
+      {
+        'name': 'Villa',
+        'simulatorOrder': true,
+        'floors': [
+          {'name': 'Ground floor', 'simulatorState': true},
+          {'name': 'First floor', 'simulatorState': false},
+        ],
+      },
+    ];
+    final repo = await _pump(t, Brightness.light, raw: raw, boards: [
+      Board(id: 'shm-000000000001', home: 0, floor: 0, lastSeen: _now),
+      Board(id: 'shm-000000000002', home: 0, floor: 1, lastSeen: _now),
+    ]);
+    // Waiting for the first floor: after 6 s it says not every floor answered.
+    expect(find.text('Not every floor answered.'), findsOneWidget);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await t.longPress(find.text('Presence simulator'));
+    await t.pump();
+    expect(repo.sent.last, 'simulator true'); // sends the order again
+  });
+
+  testWidgets('simulator shows "Partly on" when floors differ without a pending order',
+      (t) async {
+    final raw = [
+      {
+        'name': 'Villa',
+        'simulatorOrder': 'none',
+        'floors': [
+          {'name': 'Ground floor', 'simulatorState': true},
+          {'name': 'First floor', 'simulatorState': false},
+          {'name': 'Second floor', 'simulatorState': true},
+        ],
+      },
+    ];
+    await _pump(t, Brightness.dark, raw: raw);
+    expect(find.text('Partly on, 2 of 3 floors'), findsOneWidget);
+    expect(find.text('Hold to send again'), findsOneWidget);
   });
 }

@@ -5,22 +5,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/admin_lock.dart';
 import '../core/auth_service.dart';
+import '../core/board_repository.dart';
 import '../core/firebase_link_config.dart';
 import '../core/home_repository.dart';
 import '../core/link_service.dart';
 import '../core/visibility_settings.dart';
 import '../ui/app_logo.dart';
+import 'boards_screen.dart';
 import 'configuration_screen.dart';
 import 'floor_view.dart';
 import 'link_start_screen.dart';
 import 'settings_screen.dart';
 import 'unlock_sheet.dart';
 
-enum _Page { home, configuration, profile, display, visibility, wifi }
+enum _Page { home, configuration, boards, profile, display, visibility, wifi }
 
 /// The signed-in app. Side menu:
 ///   Home
-///   Operator (daily operator code): Configuration, Unlink the home
+///   Operator (daily operator code): Configuration, Boards, Unlink the home
 ///   Home, with the list of homes when there are several
 ///   Settings: Profile, Display, Shown on this phone, Board Wi-Fi
 ///   (all but Display need the user's own password)
@@ -45,6 +47,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   final _repo = HomeRepository();
+  final _boards = BoardMonitor(BoardRepository());
   final _lock = AdminLock();
   late Future<AccessLevel> _access = widget.auth.accessLevel();
   _Page _page = _Page.home;
@@ -64,6 +67,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _homesSub?.cancel();
+    _boards.dispose();
     super.dispose();
   }
 
@@ -81,7 +85,7 @@ class _HomeShellState extends State<HomeShell> {
     Navigator.of(context).pop(); // close the drawer
     final ok = switch (p) {
       _Page.home => true,
-      _Page.configuration => await _operator(),
+      _Page.configuration || _Page.boards => await _operator(),
       _Page.profile || _Page.visibility || _Page.wifi => await _settings(),
       _Page.display => true, // Display stays open without a password.
     };
@@ -156,7 +160,8 @@ class _HomeShellState extends State<HomeShell> {
         final isOwner = level == AccessLevel.owner;
         // Protected pages lock again after a few minutes.
         var page = _page;
-        if (page == _Page.configuration && !_lock.operatorUnlocked) {
+        if ((page == _Page.configuration || page == _Page.boards) &&
+            !_lock.operatorUnlocked) {
           page = _Page.home;
         }
         if ((page == _Page.profile ||
@@ -168,6 +173,7 @@ class _HomeShellState extends State<HomeShell> {
         final title = switch (page) {
           _Page.home => '',
           _Page.configuration => 'Configuration',
+          _Page.boards => 'Boards',
           _Page.profile => 'Profile',
           _Page.display => 'Display',
           _Page.visibility => 'Shown on this phone',
@@ -183,6 +189,7 @@ class _HomeShellState extends State<HomeShell> {
           body: switch (page) {
             _Page.home => FloorHomeView(
               repo: _repo,
+              boards: _boards,
               isOwner: isOwner,
               onConfigure: () async {
                 if (await _operator() && mounted) {
@@ -194,6 +201,10 @@ class _HomeShellState extends State<HomeShell> {
               isOwner
                   ? ConfigurationScreen(repo: _repo, uid: widget.user.uid)
                   : const _OwnerOnly(),
+            _Page.boards =>
+              isOwner
+                  ? BoardsScreen(monitor: _boards, homes: _repo)
+                  : const _OwnerOnly(),
             _Page.profile => ProfileScreen(
               user: widget.user,
               lock: _lock,
@@ -202,7 +213,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             _Page.display => const DisplayScreen(),
             _Page.visibility => VisibilityScreen(repo: _repo),
-            _Page.wifi => const BoardWifiScreen(),
+            _Page.wifi => BoardWifiScreen(boards: _boards.repo, homes: _repo),
           },
         );
       },
@@ -347,7 +358,7 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icons.engineering_outlined,
               label: 'Operator',
               open: _lock.operatorUnlocked,
-              expanded: page == _Page.configuration,
+              expanded: page == _Page.configuration || page == _Page.boards,
               children: [
                 item(
                   icon: Icons.tune_rounded,
@@ -355,6 +366,13 @@ class _HomeShellState extends State<HomeShell> {
                   selected: page == _Page.configuration,
                   indent: 16,
                   onTap: () => _open(_Page.configuration),
+                ),
+                item(
+                  icon: Icons.developer_board_rounded,
+                  label: 'Boards',
+                  selected: page == _Page.boards,
+                  indent: 16,
+                  onTap: () => _open(_Page.boards),
                 ),
                 item(
                   icon: Icons.link_off_rounded,
