@@ -12,7 +12,7 @@ import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
 import 'board_setup_screen.dart';
 
-const appVersion = '2.0.1';
+const appVersion = '2.0.2';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;

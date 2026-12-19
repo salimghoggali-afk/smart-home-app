@@ -394,12 +394,16 @@ class _FloorPage extends StatelessWidget {
             label: locked == 0 ? 'No switch locked' : '$locked locked',
           ),
         ]),
-        const SizedBox(height: 12),
-        SimulatorCard(
-          key: ValueKey('sim${home.index}'),
-          sim: sim,
-          onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
-        ),
+        // The presence simulator acts on the whole home: hidden when this
+        // phone shows only part of it.
+        if (!home.partlyShown) ...[
+          const SizedBox(height: 12),
+          SimulatorCard(
+            key: ValueKey('sim${home.index}'),
+            sim: sim,
+            onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
+          ),
+        ],
         const SizedBox(height: 18),
         if (home.floors.isEmpty)
           Text('No floors yet. Add them in Operator > Configuration.',
