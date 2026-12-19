@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'core/display_settings.dart';
 import 'core/link_service.dart';
 import 'screens/splash_screen.dart';
+import 'ui/dark_status_bar.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -34,7 +35,7 @@ class MyHomeApp extends StatelessWidget {
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(display.textScale)),
-          child: child!,
+          child: DarkStatusBar(child: child!),
         ),
         home: SplashScreen(linkService: linkService),
       ),
