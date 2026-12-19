@@ -1152,6 +1152,20 @@ class _RoomSheet extends StatelessWidget {
                       ),
                     ]),
                   ),
+                if (all.isNotEmpty && floor.partlyShown)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+                    child: Row(children: [
+                      Icon(Icons.lock_outline_rounded, size: 16, color: p.muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                            'Only part of ${floor.name} is shown on this phone, '
+                            'so the wall switch lock buttons are hidden.',
+                            style: TextStyle(color: p.muted, fontSize: 12.5)),
+                      ),
+                    ]),
+                  ),
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
@@ -1183,6 +1197,7 @@ class _RoomSheet extends StatelessWidget {
                             child: LampTile(
                               key: ValueKey('${floor.id}/${l.index}'),
                               lamp: l,
+                              lockEnabled: !floor.partlyShown,
                               onLevel: (v) => _send(
                                   context, () => repo.setLevel(home.index, floor.index, l, v)),
                               onLock: (v) => _send(
@@ -1215,9 +1230,14 @@ class LampTile extends StatefulWidget {
     required this.lamp,
     required this.onLevel,
     required this.onLock,
+    this.lockEnabled = true,
   });
 
   final Lamp lamp;
+
+  /// False when the floor is only partly shown on this phone: the lock
+  /// button is hidden.
+  final bool lockEnabled;
   final ValueChanged<int> onLevel;
   final ValueChanged<bool> onLock;
 
@@ -1350,7 +1370,8 @@ class _LampTileState extends State<LampTile> {
               style: TextStyle(
                   fontSize: 24, fontWeight: FontWeight.w800, color: on ? p.ink : p.muted)),
           const SizedBox(width: 4),
-          Tooltip(
+          if (widget.lockEnabled)
+            Tooltip(
             message: l.lockstate
                 ? 'Wall switch locked. Tap to unlock.'
                 : 'Wall switch works. Tap to lock it.',

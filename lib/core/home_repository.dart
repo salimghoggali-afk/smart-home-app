@@ -92,6 +92,7 @@ class Floor {
     this.index = 0,
     this.order = 0,
     this.simulatorState,
+    this.partlyShown = false,
     List<Room>? rooms,
     List<Lamp>? lamps,
   })  : rooms = rooms ?? [],
@@ -105,6 +106,11 @@ class Floor {
   /// The presence simulator answer of this floor's board
   /// (floors/{f}/simulatorState, APP_SPEC v1.1). Null when no board wrote it.
   final bool? simulatorState;
+
+  /// True when this phone shows only some rooms of the floor ("Shown on
+  /// this phone"). The wall switch locks then stay read-only, so a phone
+  /// that sees part of a floor cannot lock switches for the whole floor.
+  final bool partlyShown;
   final List<Room> rooms;
 
   /// The floor's lamps that are not removed.

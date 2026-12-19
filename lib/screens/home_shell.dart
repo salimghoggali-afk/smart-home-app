@@ -16,9 +16,10 @@ import 'configuration_screen.dart';
 import 'floor_view.dart';
 import 'link_start_screen.dart';
 import 'settings_screen.dart';
+import 'names_screen.dart';
 import 'unlock_sheet.dart';
 
-enum _Page { home, configuration, boards, profile, display, visibility, wifi }
+enum _Page { home, configuration, boards, profile, names, display, visibility, wifi }
 
 /// The signed-in app. Side menu:
 ///   Home
@@ -51,6 +52,7 @@ class _HomeShellState extends State<HomeShell> {
   final _lock = AdminLock();
   late Future<AccessLevel> _access = widget.auth.accessLevel();
   _Page _page = _Page.home;
+  bool _drawerOpen = false;
   StreamSubscription<List<Home>>? _homesSub;
   List<Home> _homes = const [];
 
@@ -86,7 +88,8 @@ class _HomeShellState extends State<HomeShell> {
     final ok = switch (p) {
       _Page.home => true,
       _Page.configuration || _Page.boards => await _operator(),
-      _Page.profile || _Page.visibility || _Page.wifi => await _settings(),
+      _Page.profile || _Page.names || _Page.visibility || _Page.wifi =>
+        await _settings(),
       _Page.display => true, // Display stays open without a password.
     };
     if (ok && mounted) setState(() => _page = p);
@@ -165,6 +168,7 @@ class _HomeShellState extends State<HomeShell> {
           page = _Page.home;
         }
         if ((page == _Page.profile ||
+                page == _Page.names ||
                 page == _Page.visibility ||
                 page == _Page.wifi) &&
             !_lock.settingsUnlocked) {
@@ -175,16 +179,26 @@ class _HomeShellState extends State<HomeShell> {
           _Page.configuration => 'Configuration',
           _Page.boards => 'Boards',
           _Page.profile => 'Profile',
+          _Page.names => 'Names',
           _Page.display => 'Display',
           _Page.visibility => 'Shown on this phone',
           _Page.wifi => 'Board Wi-Fi',
         };
         final dark = Theme.of(context).brightness == Brightness.dark;
-        return Scaffold(
+        // The phone's back button returns to the home page from any menu
+        // page; only on the home page does it leave the app. An open menu
+        // is closed first.
+        return PopScope(
+          canPop: page == _Page.home || _drawerOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && mounted) setState(() => _page = _Page.home);
+          },
+          child: Scaffold(
           backgroundColor: page == _Page.home
               ? (dark ? const Color(0xFF0B1D26) : const Color(0xFFDCE5E3))
               : null,
           appBar: AppBar(title: Text(title)),
+          onDrawerChanged: (open) => setState(() => _drawerOpen = open),
           drawer: Builder(builder: (_) => _buildDrawer(isOwner, page)),
           body: switch (page) {
             _Page.home => FloorHomeView(
@@ -211,10 +225,12 @@ class _HomeShellState extends State<HomeShell> {
               config: widget.config,
               isOwner: isOwner,
             ),
+            _Page.names => NamesScreen(repo: _repo, isOwner: isOwner),
             _Page.display => const DisplayScreen(),
             _Page.visibility => VisibilityScreen(repo: _repo),
             _Page.wifi => BoardWifiScreen(boards: _boards.repo, homes: _repo),
           },
+          ),
         );
       },
     );
@@ -388,6 +404,7 @@ class _HomeShellState extends State<HomeShell> {
               open: _lock.settingsUnlocked,
               expanded:
                   page == _Page.profile ||
+                  page == _Page.names ||
                   page == _Page.display ||
                   page == _Page.visibility ||
                   page == _Page.wifi,
@@ -398,6 +415,13 @@ class _HomeShellState extends State<HomeShell> {
                   selected: page == _Page.profile,
                   indent: 16,
                   onTap: () => _open(_Page.profile),
+                ),
+                item(
+                  icon: Icons.drive_file_rename_outline_rounded,
+                  label: 'Names',
+                  selected: page == _Page.names,
+                  indent: 16,
+                  onTap: () => _open(_Page.names),
                 ),
                 item(
                   icon: Icons.palette_outlined,
