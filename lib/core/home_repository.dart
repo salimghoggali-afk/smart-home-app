@@ -91,6 +91,7 @@ class Floor {
     required this.name,
     this.index = 0,
     this.order = 0,
+    this.simulatorState,
     List<Room>? rooms,
     List<Lamp>? lamps,
   })  : rooms = rooms ?? [],
@@ -100,6 +101,10 @@ class Floor {
   final String name;
   final int index;
   final int order;
+
+  /// The presence simulator answer of this floor's board
+  /// (floors/{f}/simulatorState, APP_SPEC v1.1). Null when no board wrote it.
+  final bool? simulatorState;
   final List<Room> rooms;
 
   /// The floor's lamps that are not removed.
@@ -158,18 +163,12 @@ class Home {
   final int index;
   final List<Floor> floors;
 
-  /// Presence simulator: the app writes `simulatorOrder` ("none", then true
-  /// or false); the board answers in `simulatorState` (true or false).
+  /// Presence simulator: the app writes one `simulatorOrder` per home
+  /// ("none", then true or false); each floor's board answers in its
+  /// floor's `simulatorState`. The home-level `simulatorState` is only read
+  /// for older boards that wrote it there.
   final Object? simulatorOrder;
   final bool simulatorState;
-
-  /// The simulator state the app last asked for, when the board has not
-  /// confirmed it yet.
-  bool? get pendingSimulator {
-    final o = simulatorOrder;
-    if (o is bool && o != simulatorState) return o;
-    return null;
-  }
 
   /// The same home with other floors (used by the per-phone filter).
   Home withFloors(List<Floor> f) => Home(
@@ -189,8 +188,8 @@ class Home {
 ///
 /// Layout (lists, so the board can find things by number; items are never
 /// deleted, only marked `archived: true`, so numbers never move):
-///   homes/{h}: name, createdAt, createdBy, simulatorOrder, simulatorState
-///   homes/{h}/floors/{f}: name
+///   homes/{h}: name, createdAt, createdBy, simulatorOrder
+///   homes/{h}/floors/{f}: name, simulatorState (written by the floor's board)
 ///   homes/{h}/floors/{f}/lamps/{l}: name, order, state, locked, lockstate, mode
 ///   homes/{h}/floors/{f}/rooms/{r}: name, type, lamps/{i}/position
 ///   homes/{h}/floors/{f}/rooms/{r}/rooms/{s}: name, type, lamps/{i}/position
@@ -229,7 +228,6 @@ class HomeRepository {
       'createdAt': ServerValue.timestamp,
       'createdBy': uid,
       'simulatorOrder': 'none',
-      'simulatorState': false,
       if (floors.isNotEmpty)
         'floors': {
           for (var i = 0; i < floors.length; i++) '$i': {'name': floors[i]},
@@ -471,6 +469,7 @@ class HomeRepository {
         name: (fv['name'] ?? (f == 0 ? 'Ground floor' : 'Floor $f')).toString(),
         index: f,
         order: f,
+        simulatorState: fv['simulatorState'] is bool ? fv['simulatorState'] as bool : null,
         rooms: rooms,
         lamps: lamps,
       ));

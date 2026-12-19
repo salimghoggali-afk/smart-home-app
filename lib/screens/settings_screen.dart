@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/admin_lock.dart';
 import '../core/auth_service.dart';
+import '../core/board_repository.dart';
 import '../core/display_settings.dart';
 import '../core/firebase_link_config.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
+import 'board_setup_screen.dart';
 
-const appVersion = '1.9.2';
+const appVersion = '2.0.0';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;
@@ -383,11 +385,12 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
   }
 }
 
-/// Settings > Board Wi-Fi: will send the Wi-Fi name and password to the
-/// home's board over Bluetooth. The board protocol is agreed later, when the
-/// board program is written, so this page only explains what is coming.
+/// Settings > Board Wi-Fi: changes only the Wi-Fi of a board that is
+/// already set up (APP_SPEC v1.1, section 4 A), over Bluetooth.
 class BoardWifiScreen extends StatelessWidget {
-  const BoardWifiScreen({super.key});
+  const BoardWifiScreen({super.key, required this.boards, required this.homes});
+  final BoardRepository boards;
+  final HomeRepository homes;
 
   @override
   Widget build(BuildContext context) {
@@ -406,26 +409,39 @@ class BoardWifiScreen extends StatelessWidget {
             child: Column(children: [
               Icon(Icons.bluetooth_searching_rounded, size: 48, color: scheme.primary),
               const SizedBox(height: 12),
-              Text('Coming soon',
+              Text('Change the board\'s Wi-Fi',
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text(
-                'Here you will change the Wi-Fi network of the home\'s board, '
-                'over Bluetooth, without opening the board.',
+                'Use this when the home\'s Wi-Fi name or password changed. '
+                'Do it for each floor\'s board.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ]),
           ),
         ),
-        _section(context, 'How it will work'),
+        _section(context, 'How it works'),
         Card(
           child: Column(children: [
-            step(Icons.touch_app_outlined, 'Put the board in setup mode.'),
+            step(Icons.touch_app_outlined,
+                'On the board, press EN twice (less than 5 seconds apart). Its Bluetooth stays on for 10 minutes.'),
             step(Icons.bluetooth_rounded, 'The phone finds the board nearby over Bluetooth.'),
             step(Icons.wifi_rounded, 'Choose the Wi-Fi network and type its password.'),
             step(Icons.check_circle_outline_rounded, 'The board joins the network and the app confirms it.'),
           ]),
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
+            builder: (_) => BoardSetupScreen(
+              mode: BoardSetupMode.wifi,
+              boards: boards,
+              homes: homes,
+            ),
+          )),
+          icon: const Icon(Icons.bluetooth_rounded),
+          label: const Text('Find the board'),
         ),
       ],
     );

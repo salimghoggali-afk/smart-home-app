@@ -65,15 +65,20 @@ void main() {
 
   test('presence simulator fields', () {
     final h = HomeRepository.parseHomes([
-      {'name': 'A', 'simulatorOrder': true, 'simulatorState': false},
+      {
+        'name': 'A',
+        'simulatorOrder': true,
+        'floors': [
+          {'name': 'G', 'simulatorState': true},
+          {'name': 'F1'},
+        ],
+      },
       {'name': 'B', 'simulatorOrder': 'none', 'simulatorState': true},
-      {'name': 'C'},
     ]);
-    expect(h[0].pendingSimulator, isTrue);
-    expect(h[1].simulatorState, isTrue);
-    expect(h[1].pendingSimulator, isNull);
-    expect(h[2].simulatorState, isFalse);
-    expect(h[0].withFloors([]).pendingSimulator, isTrue);
+    expect(h[0].simulatorOrder, isTrue);
+    expect(h[0].floors[0].simulatorState, isTrue);
+    expect(h[0].floors[1].simulatorState, isNull);
+    expect(h[1].simulatorState, isTrue); // older boards wrote it per home
   });
 
   test('reads map-shaped lists too', () {

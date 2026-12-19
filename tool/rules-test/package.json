@@ -1,0 +1,14 @@
+{
+  "name": "myhome-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Checks database.rules.json on the Firebase emulator (owner, member, board accounts).",
+  "scripts": {
+    "test": "cp ../../database.rules.json . && firebase emulators:exec --only database --project demo-test \"node test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}
