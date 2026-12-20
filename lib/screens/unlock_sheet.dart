@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/admin_lock.dart';
 import '../core/auth_service.dart';
+import '../core/i18n.dart';
 
 /// Shows a box asking for today's operator code. Returns true when the code
 /// is valid and the Operator menu is unlocked.
@@ -14,20 +15,17 @@ Future<bool> askOperatorCode(
         barrierDismissible: false,
         builder: (_) => _UnlockBox(
           icon: Icons.engineering_outlined,
-          title: 'Operator code',
-          subtitle: 'This menu is for the installer. Enter today\'s 8-digit '
-              'operator code.',
-          noticeTitle: 'How to get the code',
-          fieldLabel: 'Today\'s code',
+          title: tr('Operator code'),
+          subtitle: tr('This menu is for the installer. Enter today\'s 8-digit operator code.'),
+          noticeTitle: tr('How to get the code'),
+          fieldLabel: tr('Today\'s code'),
           numeric: true,
           loadInfo: lock.operatorInfo,
           check: lock.unlockOperator,
           wrongMessage: () {
             final day = lock.lastDay;
-            final src = lock.lastTimeSource == 'phone' ? 'phone clock' : 'server time';
-            return 'This code is not valid today'
-                '${day == null ? '' : ' ($day, Algeria, from $src)'}. '
-                'Check the 8 digits, or ask for today\'s code again.';
+            final src = lock.lastTimeSource == 'phone' ? tr('phone clock') : tr('server time');
+            return tr('This code is not valid today{a}. Check the 8 digits, or ask for today\'s code again.', {'a': day == null ? '' : tr(' ({day}, Algeria, from {src})', {'day': day, 'src': src})});
           },
         ),
       ) ==
@@ -44,11 +42,11 @@ Future<bool> askOwnPassword(
         barrierDismissible: false,
         builder: (_) => _UnlockBox(
           icon: Icons.lock_person_outlined,
-          title: 'Confirm it is you',
-          subtitle: 'Enter the password of $email to open Settings.',
-          fieldLabel: 'Your password',
+          title: tr('Confirm it is you'),
+          subtitle: tr('Enter the password of {email} to open Settings.', {'email': email}),
+          fieldLabel: tr('Your password'),
           check: lock.unlockSettings,
-          wrongMessage: () => 'The password is wrong.',
+          wrongMessage: () => tr('The password is wrong.'),
         ),
       ) ==
       true;
@@ -114,8 +112,8 @@ class _UnlockBoxState extends State<_UnlockBox> {
     if (_busy) return;
     if (!_complete) {
       setState(() => _error = widget.numeric
-          ? 'Enter all ${AdminLock.digits} digits.'
-          : 'Enter your password.');
+          ? tr('Enter all {digits} digits.', {'digits': AdminLock.digits})
+          : tr('Enter your password.'));
       return;
     }
     setState(() {
@@ -136,7 +134,7 @@ class _UnlockBoxState extends State<_UnlockBox> {
         final messenger = ScaffoldMessenger.maybeOf(context);
         Navigator.of(context).pop(true);
         messenger?.showSnackBar(
-            const SnackBar(content: Text('Access granted.')));
+            SnackBar(content: Text(tr('Access granted.'))));
         return;
       }
       _fails++;
@@ -208,8 +206,7 @@ class _UnlockBoxState extends State<_UnlockBox> {
                                   color: scheme.onSecondaryContainer)),
                         const SizedBox(height: 4),
                         Text(
-                          'The code changes every day and works only on the '
-                          'day it is given. $notice',
+                          tr('The code changes every day and works only on the day it is given. {notice}', {'notice': notice}),
                           style: TextStyle(color: scheme.onSecondaryContainer),
                         ),
                       ],
@@ -266,11 +263,11 @@ class _UnlockBoxState extends State<_UnlockBox> {
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2.5))
-                  : const Text('Verify and open'),
+                  : Text(tr('Verify and open')),
             ),
             TextButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ],
         ),

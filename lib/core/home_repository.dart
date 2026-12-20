@@ -1,4 +1,5 @@
 import 'package:firebase_database/firebase_database.dart';
+import '../core/i18n.dart';
 
 /// Room types offered in the configuration.
 const roomTypes = <String>[
@@ -305,7 +306,7 @@ class HomeRepository {
     final list = _floor(h, f).child('lamps');
     final first = await _next(list);
     await list.update({
-      for (var i = first; i < first + count; i++) '$i': _newLamp('Lamp ${i + 1}'),
+      for (var i = first; i < first + count; i++) '$i': _newLamp(tr('Lamp {a}', {'a': i + 1})),
     });
   }
 
@@ -434,7 +435,7 @@ class HomeRepository {
           if (!_archived(lv))
             Lamp(
               index: l,
-              name: (lv['name'] ?? 'Lamp ${l + 1}').toString(),
+              name: (lv['name'] ?? tr('Lamp {a}', {'a': l + 1})).toString(),
               state: _level(lv['state']),
               order: lv['order'],
               locked: lv['locked'],
@@ -452,7 +453,7 @@ class HomeRepository {
         if (_archived(rv)) continue;
         rooms.add(Room(
           id: '$h/$f/$r',
-          name: (rv['name'] ?? 'Room ${r + 1}').toString(),
+          name: (rv['name'] ?? tr('Room {a}', {'a': r + 1})).toString(),
           type: (rv['type'] ?? 'living room').toString(),
           index: r,
           lampPositions: refs(rv),
@@ -461,7 +462,7 @@ class HomeRepository {
               if (!_archived(sv))
                 Room(
                   id: '$h/$f/$r/$s',
-                  name: (sv['name'] ?? 'Room ${s + 1}').toString(),
+                  name: (sv['name'] ?? tr('Room {a}', {'a': s + 1})).toString(),
                   type: (sv['type'] ?? 'living room').toString(),
                   index: r,
                   subIndex: s,
@@ -472,7 +473,7 @@ class HomeRepository {
       }
       floors.add(Floor(
         id: '$h/$f',
-        name: (fv['name'] ?? (f == 0 ? 'Ground floor' : 'Floor $f')).toString(),
+        name: (fv['name'] ?? (f == 0 ? tr('Ground floor') : tr('Floor {f}', {'f': f}))).toString(),
         index: f,
         order: f,
         simulatorState: fv['simulatorState'] is bool ? fv['simulatorState'] as bool : null,
@@ -483,7 +484,7 @@ class HomeRepository {
     return Home(
       id: '$h',
       index: h,
-      name: (m['name'] ?? 'Home ${h + 1}').toString(),
+      name: (m['name'] ?? tr('Home {a}', {'a': h + 1})).toString(),
       floors: floors,
       simulatorOrder: m['simulatorOrder'],
       simulatorState: m['simulatorState'] == true,

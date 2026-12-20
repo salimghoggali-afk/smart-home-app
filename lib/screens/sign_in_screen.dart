@@ -4,6 +4,7 @@ import '../core/auth_service.dart';
 import '../core/firebase_link_config.dart';
 import '../core/link_service.dart';
 import '../ui/app_logo.dart';
+import '../core/i18n.dart';
 
 /// Email and password sign-in. When the home has no owner yet, it offers to
 /// create the owner account instead.
@@ -52,8 +53,7 @@ class _SignInScreenState extends State<SignInScreen> {
       if (!mounted) return;
       setState(() {
         _hasOwner = true;
-        _error = 'Could not reach the database. Check the internet, the '
-            'database URL and the database rules.';
+        _error = tr('Could not reach the database. Check the internet, the database URL and the database rules.');
       });
     }
   }
@@ -89,14 +89,14 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _forgot() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      setState(() => _error = 'Type your email first, then tap "Forgot password".');
+      setState(() => _error = tr('Type your email first, then tap "Forgot password".'));
       return;
     }
     try {
       await widget.auth.resetPassword(email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('A reset link was sent to $email.')));
+          SnackBar(content: Text(tr('A reset link was sent to {email}.', {'email': email}))));
     } catch (e) {
       if (mounted) setState(() => _error = AuthService.message(e));
     }
@@ -109,13 +109,13 @@ class _SignInScreenState extends State<SignInScreen> {
     final firstOwner = _hasOwner == false;
 
     final title = _register
-        ? (firstOwner ? 'Create the owner account' : 'Create an account')
-        : 'Sign in';
+        ? (firstOwner ? tr('Create the owner account') : tr('Create an account'))
+        : tr('Sign in');
     final subtitle = _register
         ? (firstOwner
-            ? 'You are the first person here. This account will own the home.'
-            : 'The owner must give you access before you can use the home.')
-        : 'Welcome back to ${widget.config.projectId}.';
+            ? tr('You are the first person here. This account will own the home.')
+            : tr('The owner must give you access before you can use the home.'))
+        : tr('Welcome back to {projectId}.', {'projectId': widget.config.projectId});
 
     return Scaffold(
       appBar: AppBar(
@@ -145,12 +145,12 @@ class _SignInScreenState extends State<SignInScreen> {
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
                       autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                          labelText: 'Email',
+                      decoration: InputDecoration(
+                          labelText: tr('Email'),
                           prefixIcon: Icon(Icons.mail_outline_rounded)),
                       validator: (v) => (v ?? '').trim().contains('@')
                           ? null
-                          : 'Enter a valid email',
+                          : tr('Enter a valid email'),
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -160,7 +160,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         _register ? AutofillHints.newPassword : AutofillHints.password
                       ],
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: tr('Password'),
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           icon: Icon(_showPassword
@@ -172,19 +172,19 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                       validator: (v) => (v ?? '').length >= (_register ? 8 : 1)
                           ? null
-                          : (_register ? 'At least 8 characters' : 'Required'),
+                          : (_register ? tr('At least 8 characters') : tr('Required')),
                     ),
                     if (_register) ...[
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _confirm,
                         obscureText: !_showPassword,
-                        decoration: const InputDecoration(
-                            labelText: 'Confirm password',
+                        decoration: InputDecoration(
+                            labelText: tr('Confirm password'),
                             prefixIcon: Icon(Icons.lock_outline_rounded)),
                         validator: (v) => v == _password.text
                             ? null
-                            : 'The passwords do not match',
+                            : tr('The passwords do not match'),
                       ),
                     ],
                     if (_error != null) ...[
@@ -207,13 +207,13 @@ class _SignInScreenState extends State<SignInScreen> {
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : Text(_register ? 'Create account' : 'Sign in'),
+                          : Text(_register ? tr('Create account') : tr('Sign in')),
                     ),
                     const SizedBox(height: 8),
                     if (!_register)
                       TextButton(
                           onPressed: _forgot,
-                          child: const Text('Forgot password?')),
+                          child: Text(tr('Forgot password?'))),
                     if (!firstOwner)
                       TextButton(
                         onPressed: () => setState(() {
@@ -221,8 +221,8 @@ class _SignInScreenState extends State<SignInScreen> {
                           _error = null;
                         }),
                         child: Text(_register
-                            ? 'I already have an account'
-                            : 'New here? Create an account'),
+                            ? tr('I already have an account')
+                            : tr('New here? Create an account')),
                       ),
                   ],
                 ),

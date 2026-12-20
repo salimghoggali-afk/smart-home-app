@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
+import '../core/i18n.dart';
 
 /// Operator screen to create the homes, floors, rooms and lamps.
 ///
@@ -23,11 +24,11 @@ class ConfigurationScreen extends StatelessWidget {
         stream: repo.watchHomes(),
         builder: (context, snap) {
           if (snap.hasError) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'The database refused access. Check that the rules from the guide are published.',
+                  tr('The database refused access. Check that the rules from the guide are published.'),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -56,14 +57,14 @@ Future<void> _run(BuildContext context, Future<void> Function() action,
     }
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save. Check the internet and the database rules.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Could not save. Check the internet and the database rules.'))));
     }
   }
 }
 
 Future<String?> _askName(BuildContext context, String title, String initial,
-    {String label = 'Name'}) {
+    {String? label}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -73,12 +74,12 @@ Future<String?> _askName(BuildContext context, String title, String initial,
         controller: c,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label ?? tr('Name')),
         onSubmitted: (v) => Navigator.pop(d, v),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text), child: Text(tr('Save'))),
       ],
     ),
   );
@@ -91,16 +92,18 @@ Future<bool> _confirm(BuildContext context, String title, String body) async =>
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Remove'))),
         ],
       ),
     ) ==
     true;
 
-String _floorName(int i) => i == 0 ? 'Ground floor' : 'Floor $i';
+String _floorName(int i) => i == 0 ? tr('Ground floor') : tr('Floor {i}', {'i': i});
 
-String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+/// "3 lamps" in the app's language (French uses the singular for 0 and 1).
+String _plural(int n, String one, String many) =>
+    '$n ${tr(n == 1 || (n == 0 && AppLanguage.code == 'fr') ? one : many)}';
 
 class _CreateHome extends StatefulWidget {
   const _CreateHome({required this.repo, required this.uid, this.onDone});
@@ -113,7 +116,7 @@ class _CreateHome extends StatefulWidget {
 }
 
 class _CreateHomeState extends State<_CreateHome> {
-  final _name = TextEditingController(text: 'My home');
+  final _name = TextEditingController(text: tr('My home'));
   int _floors = 1;
   bool _busy = false;
 
@@ -130,7 +133,7 @@ class _CreateHomeState extends State<_CreateHome> {
       final h = await widget.repo.createHome(_name.text, widget.uid,
           floors: [for (var i = 0; i < _floors; i++) _floorName(i)]);
       await VisibilitySettings.instance.selectHome(h);
-    }, done: 'Home created. Now add the rooms and lamps.');
+    }, done: tr('Home created. Now add the rooms and lamps.'));
     if (mounted) setState(() => _busy = false);
     widget.onDone?.call();
   }
@@ -142,19 +145,18 @@ class _CreateHomeState extends State<_CreateHome> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Create a home',
+        Text(tr('Create a home'),
             style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         Text(
-            'This saves the home in the Realtime Database of the linked project, '
-            'under homes. You can rename everything later.',
+            tr('This saves the home in the Realtime Database of the linked project, under homes. You can rename everything later.'),
             style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 28),
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-              labelText: 'Home name', prefixIcon: Icon(Icons.home_outlined)),
+          decoration: InputDecoration(
+              labelText: tr('Home name'), prefixIcon: Icon(Icons.home_outlined)),
         ),
         const SizedBox(height: 20),
         Card(
@@ -164,7 +166,7 @@ class _CreateHomeState extends State<_CreateHome> {
               const Icon(Icons.layers_outlined),
               const SizedBox(width: 16),
               Expanded(
-                child: Text('Number of floors',
+                child: Text(tr('Number of floors'),
                     style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
               ),
               IconButton.filledTonal(
@@ -186,7 +188,7 @@ class _CreateHomeState extends State<_CreateHome> {
         FilledButton.icon(
           onPressed: _busy ? null : _create,
           icon: const Icon(Icons.add_home_outlined),
-          label: const Text('Create home'),
+          label: Text(tr('Create home')),
         ),
       ],
     );
@@ -208,23 +210,23 @@ class _EditHome extends StatelessWidget {
   Future<void> _homeMenu(BuildContext context, String v) async {
     switch (v) {
       case 'rename':
-        final n = await _askName(context, 'Rename home', home.name);
+        final n = await _askName(context, tr('Rename home'), home.name);
         if (n != null && n.trim().isNotEmpty && context.mounted) {
           await _run(context, () => repo.renameHome(home.index, n));
         }
       case 'new':
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (c) => Scaffold(
-            appBar: AppBar(title: const Text('New home')),
+            appBar: AppBar(title: Text(tr('New home'))),
             body: _CreateHome(
                 repo: repo, uid: uid, onDone: () => Navigator.of(c).maybePop()),
           ),
         ));
       case 'remove':
-        if (await _confirm(context, 'Remove ${home.name}?',
-                'It disappears from the app. Its data stays in Firebase, marked as removed.') &&
+        if (await _confirm(context, tr('Remove {name}?', {'name': home.name}),
+                tr('It disappears from the app. Its data stays in Firebase, marked as removed.')) &&
             context.mounted) {
-          await _run(context, () => repo.archiveHome(home.index), done: 'Home removed.');
+          await _run(context, () => repo.archiveHome(home.index), done: tr('Home removed.'));
         }
     }
   }
@@ -259,18 +261,16 @@ class _EditHome extends StatelessWidget {
                   style: TextStyle(
                       fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer)),
               subtitle: Text(
-                  '${_plural(home.floors.length, 'floor', 'floors')} · '
-                  '${_plural(home.roomCount, 'room', 'rooms')} · '
-                  '${_plural(home.lampCount, 'lamp', 'lamps')}\nFirebase: homes/${home.index}',
+                  tr('{a} · {b} · {c}\nFirebase: homes/{index}', {'a': _plural(home.floors.length, 'floor', 'floors'), 'b': _plural(home.roomCount, 'room', 'rooms'), 'c': _plural(home.lampCount, 'lamp', 'lamps'), 'index': home.index}),
                   style: TextStyle(color: scheme.onPrimaryContainer)),
               isThreeLine: true,
               trailing: PopupMenuButton<String>(
                 iconColor: scheme.onPrimaryContainer,
                 onSelected: (v) => _homeMenu(context, v),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename home')),
-                  PopupMenuItem(value: 'new', child: Text('Add another home')),
-                  PopupMenuItem(value: 'remove', child: Text('Remove home')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'rename', child: Text(tr('Rename home'))),
+                  PopupMenuItem(value: 'new', child: Text(tr('Add another home'))),
+                  PopupMenuItem(value: 'remove', child: Text(tr('Remove home'))),
                 ],
               ),
             ),
@@ -287,33 +287,32 @@ class _EditHome extends StatelessWidget {
                   leading: const Icon(Icons.layers_outlined),
                   title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
-                      '${_plural(f.rooms.length, 'room', 'rooms')} · ${_plural(f.lamps.length, 'lamp', 'lamps')} · floors/${f.index}'),
+                      tr('{a} · {b} · floors/{index}', {'a': _plural(f.rooms.length, 'room', 'rooms'), 'b': _plural(f.lamps.length, 'lamp', 'lamps'), 'index': f.index})),
                   trailing: PopupMenuButton<String>(
                     onSelected: (v) async {
                       if (v == 'rename') {
-                        final n = await _askName(context, 'Rename floor', f.name);
+                        final n = await _askName(context, tr('Rename floor'), f.name);
                         if (n != null && n.trim().isNotEmpty && context.mounted) {
                           await _run(context, () => repo.renameFloor(home.index, f.index, n));
                         }
                       } else if (v == 'remove') {
-                        if (await _confirm(context, 'Remove ${f.name}?',
-                                'Its lamps are turned off, and the floor with its rooms disappears from the app.') &&
+                        if (await _confirm(context, tr('Remove {name}?', {'name': f.name}),
+                                tr('Its lamps are turned off, and the floor with its rooms disappears from the app.')) &&
                             context.mounted) {
                           await _run(context, () => repo.archiveFloor(home.index, f));
                         }
                       }
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'rename', child: Text('Rename')),
-                      PopupMenuItem(value: 'remove', child: Text('Remove')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
+                      PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
                     ],
                   ),
                   children: [
                     ListTile(
                       leading: const Icon(Icons.lightbulb_outline_rounded),
-                      title: const Text('Lamps of this floor'),
-                      subtitle: Text('${_plural(f.lamps.length, 'lamp', 'lamps')} · '
-                          '${f.freeLamps.length} in no room'),
+                      title: Text(tr('Lamps of this floor')),
+                      subtitle: Text(tr('{a} · {length} in no room', {'a': _plural(f.lamps.length, 'lamp', 'lamps'), 'length': f.freeLamps.length})),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) =>
@@ -326,7 +325,7 @@ class _EditHome extends StatelessWidget {
                         leading: Icon(roomIcon(r.type)),
                         title: Text(r.name),
                         subtitle: Text([
-                          capitalize(r.type),
+                          roomTypeLabel(r.type),
                           _plural(f.allLampsOf(r).length, 'lamp', 'lamps'),
                           if (r.subRooms.isNotEmpty)
                             _plural(r.subRooms.length, 'sub-room', 'sub-rooms'),
@@ -344,11 +343,11 @@ class _EditHome extends StatelessWidget {
                             if (res != null && context.mounted) {
                               await _run(context,
                                   () => repo.addRoom(home.index, f.index, res.$1, res.$2),
-                                  done: 'Room added. Tap it to add lamps.');
+                                  done: tr('Room added. Tap it to add lamps.'));
                             }
                           },
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add room'),
+                          label: Text(tr('Add room')),
                         ),
                       ),
                     ),
@@ -357,7 +356,7 @@ class _EditHome extends StatelessWidget {
               ),
             ),
           if (home.floors.isEmpty)
-            Text('No floors yet. Tap "Add floor".', style: text.bodyMedium),
+            Text(tr('No floors yet. Tap "Add floor".'), style: text.bodyMedium),
         ],
       ),
       Positioned(
@@ -365,13 +364,13 @@ class _EditHome extends StatelessWidget {
         bottom: 20,
         child: FloatingActionButton.extended(
           onPressed: () async {
-            final n = await _askName(context, 'New floor', _floorName(home.floors.length));
+            final n = await _askName(context, tr('New floor'), _floorName(home.floors.length));
             if (n != null && n.trim().isNotEmpty && context.mounted) {
-              await _run(context, () => repo.addFloor(home.index, n), done: 'Floor added.');
+              await _run(context, () => repo.addFloor(home.index, n), done: tr('Floor added.'));
             }
           },
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Add floor'),
+          label: Text(tr('Add floor')),
         ),
       ),
     ]);
@@ -425,7 +424,7 @@ class _RoomEditor extends StatelessWidget {
             body: Center(
               child: snap.data == null
                   ? const CircularProgressIndicator()
-                  : const Text('This room was removed.'),
+                  : Text(tr('This room was removed.')),
             ),
           );
         }
@@ -463,10 +462,10 @@ class _RoomEditor extends StatelessWidget {
               child: Icon(roomIcon(room.type), color: scheme.onPrimaryContainer),
             ),
             title: Text(room.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${capitalize(room.type)} · ${floor.name}\n$path'),
+            subtitle: Text('${roomTypeLabel(room.type)} · ${floor.name}\n$path'),
             isThreeLine: true,
             trailing: IconButton(
-              tooltip: 'Edit name and type',
+              tooltip: tr('Edit name and type'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 final res = await _roomForm(context, room: room);
@@ -478,11 +477,11 @@ class _RoomEditor extends StatelessWidget {
             ),
           ),
         ),
-        section('Lamps'),
+        section(tr('Lamps')),
         if (lamps.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text('No lamps yet.', style: TextStyle(color: scheme.onSurfaceVariant)),
+            child: Text(tr('No lamps yet.'), style: TextStyle(color: scheme.onSurfaceVariant)),
           ),
         for (final l in lamps)
           Padding(
@@ -491,26 +490,26 @@ class _RoomEditor extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.tungsten_outlined),
                 title: Text(l.name),
-                subtitle: Text('Dimmer · lamp ${l.position} (floors/${floor.index}/lamps/${l.index})'),
+                subtitle: Text(tr('Dimmer · lamp {position} (floors/{index}/lamps/{a})', {'position': l.position, 'index': floor.index, 'a': l.index})),
                 trailing: PopupMenuButton<String>(
                   onSelected: (v) async {
                     if (v == 'rename') {
-                      final n = await _askName(context, 'Rename lamp', l.name);
+                      final n = await _askName(context, tr('Rename lamp'), l.name);
                       if (n != null && n.trim().isNotEmpty && context.mounted) {
                         await _run(context, () => repo.renameLamp(homeIndex, floorIndex, l, n));
                       }
                     } else if (v == 'out') {
                       await _run(context,
                           () => repo.unassignLamp(homeIndex, floorIndex, room, l),
-                          done: '${l.name} is now free for another room.');
+                          done: tr('{name} is now free for another room.', {'name': l.name}));
                     } else if (v == 'remove') {
                       await _removeLamp(context, repo, homeIndex, floor, l);
                     }
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'rename', child: Text('Rename')),
-                    PopupMenuItem(value: 'out', child: Text('Take out of this room')),
-                    PopupMenuItem(value: 'remove', child: Text('Remove lamp from the floor')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
+                    PopupMenuItem(value: 'out', child: Text(tr('Take out of this room'))),
+                    PopupMenuItem(value: 'remove', child: Text(tr('Remove lamp from the floor'))),
                   ],
                 ),
               ),
@@ -526,38 +525,37 @@ class _RoomEditor extends StatelessWidget {
                     if (pick != null && context.mounted) {
                       await _run(context,
                           () => repo.setRoomLamps(homeIndex, floor, room, pick),
-                          done: 'Lamps of ${room.name} saved.');
+                          done: tr('Lamps of {name} saved.', {'name': room.name}));
                     }
                   },
             icon: const Icon(Icons.checklist_rounded),
-            label: Text('Choose lamps (${free.length} free)'),
+            label: Text(tr('Choose lamps ({length} free)', {'length': free.length})),
           ),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: () async {
               final n = await _askName(
-                  context, 'New lamp', 'Lamp ${floor.lamps.length + 1}',
-                  label: 'Lamp name');
+                  context, tr('New lamp'), tr('Lamp {a}', {'a': floor.lamps.length + 1}),
+                  label: tr('Lamp name'));
               if (n != null && context.mounted) {
                 await _run(context,
                     () => repo.addLamp(homeIndex, floor, room,
-                        n.trim().isEmpty ? 'Lamp ${floor.lamps.length + 1}' : n),
-                    done: 'Lamp added to the floor and to this room.');
+                        n.trim().isEmpty ? tr('Lamp {a}', {'a': floor.lamps.length + 1}) : n),
+                    done: tr('Lamp added to the floor and to this room.'));
               }
             },
             icon: const Icon(Icons.add_rounded),
-            label: const Text('New lamp'),
+            label: Text(tr('New lamp')),
           ),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
-              'Choose lamps: tick the floor lamps that belong to this room. '
-              'A lamp ticked here leaves the room it was in.',
+              tr('Choose lamps: tick the floor lamps that belong to this room. A lamp ticked here leaves the room it was in.'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ),
         if (!room.isSub) ...[
-          section('Sub-rooms'),
+          section(tr('Sub-rooms')),
           for (final s in room.subRooms)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -566,7 +564,7 @@ class _RoomEditor extends StatelessWidget {
                   leading: Icon(roomIcon(s.type)),
                   title: Text(s.name),
                   subtitle: Text(
-                      '${capitalize(s.type)} · ${_plural(floor.lampsOf(s).length, 'lamp', 'lamps')}'),
+                      '${roomTypeLabel(s.type)} · ${_plural(floor.lampsOf(s).length, 'lamp', 'lamps')}'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _openRoom(context, repo, homeIndex, floorIndex, s.id),
                 ),
@@ -580,29 +578,29 @@ class _RoomEditor extends StatelessWidget {
                 if (res != null && context.mounted) {
                   await _run(context,
                       () => repo.addRoom(homeIndex, floorIndex, res.$1, res.$2, parent: room),
-                      done: 'Sub-room added.');
+                      done: tr('Sub-room added.'));
                 }
               },
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add sub-room'),
+              label: Text(tr('Add sub-room')),
             ),
           ),
-          Text('A sub-room, like a bathroom inside a bedroom, is shown inside the same panel.',
+          Text(tr('A sub-room, like a bathroom inside a bedroom, is shown inside the same panel.'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ],
         const SizedBox(height: 28),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
           onPressed: () async {
-            if (await _confirm(context, 'Remove ${room.name}?',
-                    'Its lamps are turned off and the room disappears from the app.') &&
+            if (await _confirm(context, tr('Remove {name}?', {'name': room.name}),
+                    tr('Its lamps are turned off and the room disappears from the app.')) &&
                 context.mounted) {
               await _run(context, () => repo.archiveRoom(homeIndex, floor, room));
               if (context.mounted) Navigator.of(context).maybePop();
             }
           },
           icon: const Icon(Icons.delete_outline_rounded),
-          label: Text(room.isSub ? 'Remove sub-room' : 'Remove room'),
+          label: Text(room.isSub ? tr('Remove sub-room') : tr('Remove room')),
         ),
       ],
     );
@@ -611,11 +609,10 @@ class _RoomEditor extends StatelessWidget {
 
 Future<void> _removeLamp(
     BuildContext context, HomeRepository repo, int h, Floor floor, Lamp l) async {
-  if (await _confirm(context, 'Remove ${l.name}?',
-          'The lamp is turned off, taken out of its room and disappears from the app. '
-          'Its number (${l.position}) stays reserved for the board.') &&
+  if (await _confirm(context, tr('Remove {name}?', {'name': l.name}),
+          tr('The lamp is turned off, taken out of its room and disappears from the app. Its number ({position}) stays reserved for the board.', {'position': l.position})) &&
       context.mounted) {
-    await _run(context, () => repo.archiveLamp(h, floor, l), done: 'Lamp removed.');
+    await _run(context, () => repo.archiveLamp(h, floor, l), done: tr('Lamp removed.'));
   }
 }
 
@@ -660,15 +657,15 @@ class _LampChooserState extends State<_LampChooser> {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
           child: Row(children: [
             Expanded(
-              child: Text('Lamps of ${widget.room.name}',
+              child: Text(tr('Lamps of {name}', {'name': widget.room.name}),
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             ),
-            Text('${_chosen.length} chosen', style: text.titleSmall),
+            Text(tr('{length} chosen', {'length': _chosen.length}), style: text.titleSmall),
           ]),
         ),
         SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          title: const Text('Show only free lamps'),
+          title: Text(tr('Show only free lamps')),
           value: _onlyFree,
           onChanged: (v) => setState(() => _onlyFree = v),
         ),
@@ -696,17 +693,17 @@ class _LampChooserState extends State<_LampChooser> {
                   title: Text(l.name),
                   subtitle: Text(
                     inOther
-                        ? (on ? 'Will move here from ${other.name}' : 'In ${other.name}')
-                        : (other == null && !on ? 'Free' : 'In this room'),
+                        ? (on ? tr('Will move here from {name}', {'name': other.name}) : tr('In {name}', {'name': other.name}))
+                        : (other == null && !on ? tr('Free') : tr('In this room')),
                     style: TextStyle(
                         color: inOther && on ? scheme.error : scheme.onSurfaceVariant),
                   ),
                 );
               }),
             if (lamps.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('No free lamps. Add lamps in "Lamps of this floor".',
+                child: Text(tr('No free lamps. Add lamps in "Lamps of this floor".'),
                     textAlign: TextAlign.center),
               ),
           ]),
@@ -720,7 +717,7 @@ class _LampChooserState extends State<_LampChooser> {
                 _chosen.sort();
                 Navigator.pop(context, _chosen);
               },
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ),
         ),
@@ -755,14 +752,14 @@ class _FloorLamps extends StatelessWidget {
             body: Center(
               child: snap.data == null
                   ? const CircularProgressIndicator()
-                  : const Text('This floor was removed.'),
+                  : Text(tr('This floor was removed.')),
             ),
           );
         }
         final f = floor;
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-          appBar: AppBar(title: Text('Lamps · ${f.name}')),
+          appBar: AppBar(title: Text(tr('Lamps · {name}', {'name': f.name}))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () async {
               final n = await showDialog<int>(
@@ -771,11 +768,11 @@ class _FloorLamps extends StatelessWidget {
               );
               if (n != null && n > 0 && context.mounted) {
                 await _run(context, () => repo.addFloorLamps(homeIndex, floorIndex, n),
-                    done: '${_plural(n, 'lamp', 'lamps')} added. Now choose them in each room.');
+                    done: tr('{a} added. Now choose them in each room.', {'a': _plural(n, 'lamp', 'lamps')}));
               }
             },
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Add lamps'),
+            label: Text(tr('Add lamps')),
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
@@ -783,8 +780,7 @@ class _FloorLamps extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(
-                    '${_plural(f.lamps.length, 'lamp', 'lamps')} on this floor, '
-                    '${f.freeLamps.length} in no room. The number is the one the board uses.',
+                    tr('{a} on this floor, {length} in no room. The number is the one the board uses.', {'a': _plural(f.lamps.length, 'lamp', 'lamps'), 'length': f.freeLamps.length}),
                     style: TextStyle(color: scheme.onSurfaceVariant)),
               ),
               for (final l in f.lamps)
@@ -796,13 +792,13 @@ class _FloorLamps extends StatelessWidget {
                       child: Text('${l.position}', style: const TextStyle(fontSize: 12)),
                     ),
                     title: Text(l.name),
-                    subtitle: Text(r == null ? 'Free, in no room' : 'In ${r.name}',
+                    subtitle: Text(r == null ? tr('Free, in no room') : tr('In {name}', {'name': r.name}),
                         style: TextStyle(
                             color: r == null ? scheme.tertiary : scheme.onSurfaceVariant)),
                     trailing: PopupMenuButton<String>(
                       onSelected: (v) async {
                         if (v == 'rename') {
-                          final n = await _askName(context, 'Rename lamp', l.name);
+                          final n = await _askName(context, tr('Rename lamp'), l.name);
                           if (n != null && n.trim().isNotEmpty && context.mounted) {
                             await _run(context,
                                 () => repo.renameLamp(homeIndex, floorIndex, l, n));
@@ -815,10 +811,10 @@ class _FloorLamps extends StatelessWidget {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                        PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
                         if (r != null)
-                          PopupMenuItem(value: 'out', child: Text('Take out of ${r.name}')),
-                        const PopupMenuItem(value: 'remove', child: Text('Remove lamp')),
+                          PopupMenuItem(value: 'out', child: Text(tr('Take out of {name}', {'name': r.name}))),
+                        PopupMenuItem(value: 'remove', child: Text(tr('Remove lamp'))),
                       ],
                     ),
                   );
@@ -857,26 +853,25 @@ class _CountDialogState extends State<_CountDialog> {
   Widget build(BuildContext context) {
     final n = _n;
     return AlertDialog(
-      title: const Text('Add lamps'),
+      title: Text(tr('Add lamps')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
           controller: _c,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'How many lamps (1 to 128)'),
+          decoration: InputDecoration(labelText: tr('How many lamps (1 to 128)')),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
         Text(n == null
-            ? 'Type a number from 1 to 128.'
-            : 'They get numbers ${widget.start + 1} to ${widget.start + n} '
-                'and names "Lamp ${widget.start + 1}"... You can rename them.'),
+            ? tr('Type a number from 1 to 128.')
+            : tr('They get numbers {a} to {b} and names "Lamp {c}"... You can rename them.', {'a': widget.start + 1, 'b': widget.start + n, 'c': widget.start + 1})),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
         FilledButton(
           onPressed: n == null ? null : () => Navigator.pop(context, n),
-          child: const Text('Add'),
+          child: Text(tr('Add')),
         ),
       ],
     );
@@ -914,8 +909,8 @@ class _RoomFormState extends State<_RoomForm> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final title = widget.room != null
-        ? 'Edit room'
-        : (widget.sub ? 'New sub-room' : 'New room');
+        ? tr('Edit room')
+        : (widget.sub ? tr('New sub-room') : tr('New room'));
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -929,10 +924,10 @@ class _RoomFormState extends State<_RoomForm> {
               controller: _name,
               autofocus: widget.room == null,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Room name'),
+              decoration: InputDecoration(labelText: tr('Room name')),
             ),
             const SizedBox(height: 16),
-            Text('Type', style: text.titleSmall),
+            Text(tr('Type'), style: text.titleSmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -941,13 +936,13 @@ class _RoomFormState extends State<_RoomForm> {
                 for (final t in roomTypes)
                   ChoiceChip(
                     avatar: Icon(roomIcon(t), size: 18),
-                    label: Text(capitalize(t)),
+                    label: Text(roomTypeLabel(t)),
                     selected: _type == t,
                     onSelected: (_) => setState(() {
                       final auto = _name.text.isEmpty ||
-                          roomTypes.any((x) => capitalize(x) == _name.text);
+                          roomTypes.any((x) => roomTypeLabel(x) == _name.text);
                       _type = t;
-                      if (auto) _name.text = capitalize(t);
+                      if (auto) _name.text = roomTypeLabel(t);
                     }),
                   ),
               ],
@@ -955,10 +950,10 @@ class _RoomFormState extends State<_RoomForm> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: () {
-                final n = _name.text.trim().isEmpty ? capitalize(_type) : _name.text.trim();
+                final n = _name.text.trim().isEmpty ? roomTypeLabel(_type) : _name.text.trim();
                 Navigator.pop(context, (n, _type));
               },
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ],
         ),

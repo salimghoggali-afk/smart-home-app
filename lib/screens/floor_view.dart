@@ -8,6 +8,7 @@ import '../core/display_settings.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
+import '../core/i18n.dart';
 
 /// Colors of the floor screen, for light and dark themes.
 class FloorPalette {
@@ -107,13 +108,15 @@ Future<void> _send(BuildContext context, Future<void> Function() action) async {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text('Could not send. Check the internet connection.')));
+        ..showSnackBar(SnackBar(
+            content: Text(tr('Could not send. Check the internet connection.'))));
     }
   }
 }
 
-String _countLabel(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+/// "3 lamps" in the app's language (French uses the singular for 0 and 1).
+String _countLabel(int n, String one, String many) =>
+    '$n ${tr(n == 1 || (n == 0 && AppLanguage.code == 'fr') ? one : many)}';
 
 /// The Home page: floors as tabs, each room as a panel. Tap a panel to open
 /// it on top of the floor and control its lamps.
@@ -175,10 +178,10 @@ class _FloorHomeViewState extends State<FloorHomeView> {
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
-      return const HomeMessage(
+      return HomeMessage(
         icon: Icons.cloud_off_rounded,
-        title: 'Could not load the home',
-        body: 'Check the internet connection and the database rules.',
+        title: tr('Could not load the home'),
+        body: tr('Check the internet connection and the database rules.'),
       );
     }
     return ListenableBuilder(
@@ -189,35 +192,33 @@ class _FloorHomeViewState extends State<FloorHomeView> {
         final home = _current();
         final shown = _vis.visible(all);
         if (home == null && all.isNotEmpty) {
-          return const HomeMessage(
+          return HomeMessage(
             icon: Icons.visibility_off_outlined,
-            title: 'No home shown',
-            body: 'Every home is hidden on this phone. '
-                'Show one in Settings > Shown on this phone.',
+            title: tr('No home shown'),
+            body: tr('Every home is hidden on this phone. Show one in Settings > Shown on this phone.'),
           );
         }
         if (home == null) {
           return HomeMessage(
             icon: Icons.add_home_outlined,
-            title: 'No home yet',
+            title: tr('No home yet'),
             body: widget.isOwner
-                ? 'Open Operator > Configuration to create the home, its floors, rooms and lamps.'
-                : 'The owner has not created the home yet.',
+                ? tr('Open Operator > Configuration to create the home, its floors, rooms and lamps.')
+                : tr('The owner has not created the home yet.'),
             action: widget.isOwner
                 ? FilledButton.icon(
                     onPressed: widget.onConfigure,
                     icon: const Icon(Icons.tune_rounded),
-                    label: const Text('Open Configuration'),
+                    label: Text(tr('Open Configuration')),
                   )
                 : null,
           );
         }
         if (_vis.limited && home.roomCount == 0) {
-          return const HomeMessage(
+          return HomeMessage(
             icon: Icons.visibility_off_outlined,
-            title: 'Nothing to show',
-            body: 'This phone shows only chosen rooms, and none is chosen yet. '
-                'Choose them in Settings > Shown on this phone.',
+            title: tr('Nothing to show'),
+            body: tr('This phone shows only chosen rooms, and none is chosen yet. Choose them in Settings > Shown on this phone.'),
           );
         }
         final fi = home.floors.isEmpty ? 0 : _floor.clamp(0, home.floors.length - 1);
@@ -267,7 +268,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Close',
+      barrierLabel: tr('Close'),
       barrierColor: p.scrim,
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (c, a, b) => ListenableBuilder(
@@ -303,7 +304,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
 /// The pseudo room that holds a floor's lamps that no room uses.
 Room freeLampsRoom(Floor f) => Room(
       id: 'free:${f.id}',
-      name: 'Other lamps',
+      name: tr('Other lamps'),
       type: 'hall',
       lampPositions: [for (final l in f.freeLamps) l.position],
     );
@@ -376,7 +377,7 @@ class _FloorPage extends StatelessWidget {
             ),
           ),
           IconButton.filledTonal(
-            tooltip: p.dark ? 'Light mode' : 'Dark mode',
+            tooltip: p.dark ? tr('Light mode') : tr('Dark mode'),
             onPressed: () =>
                 display.setMode(p.dark ? ThemeMode.light : ThemeMode.dark),
             icon: Icon(p.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
@@ -387,11 +388,11 @@ class _FloorPage extends StatelessWidget {
           _Chip(
             glow: on > 0,
             icon: Icons.lightbulb_rounded,
-            label: on == 0 ? 'All lights off' : '${_countLabel(on, 'light', 'lights')} on',
+            label: on == 0 ? tr('All lights off') : tr('{a} on', {'a': _countLabel(on, 'light', 'lights')}),
           ),
           _Chip(
             icon: Icons.lock_rounded,
-            label: locked == 0 ? 'No switch locked' : '$locked locked',
+            label: locked == 0 ? tr('No switch locked') : tr('{locked} locked', {'locked': locked}),
           ),
         ]),
         // Like the lock buttons: hidden while the open floor is only partly
@@ -406,7 +407,7 @@ class _FloorPage extends StatelessWidget {
         ],
         const SizedBox(height: 18),
         if (home.floors.isEmpty)
-          Text('No floors yet. Add them in Operator > Configuration.',
+          Text(tr('No floors yet. Add them in Operator > Configuration.'),
               style: text.bodyMedium?.copyWith(color: p.muted))
         else ...[
           _FloorTabs(
@@ -575,17 +576,17 @@ class _SimulatorCardState extends State<SimulatorCard> {
     final target = part ? (sim.order is bool ? sim.order as bool : true) : !on;
     final String status;
     if (pending != null && _late) {
-      status = part ? 'Not every floor answered.' : 'The board did not answer.';
+      status = part ? tr('Not every floor answered.') : tr('The board did not answer.');
     } else if (pending != null) {
-      status = pending ? 'Starting...' : 'Stopping...';
+      status = pending ? tr('Starting...') : tr('Stopping...');
     } else if (sim.total == 0) {
-      status = 'Boards not connected';
+      status = tr('Boards not connected');
     } else if (part) {
-      status = 'Partly on, ${sim.on} of ${sim.total} floors';
+      status = tr('Partly on, {on} of {total} floors', {'on': sim.on, 'total': sim.total});
     } else {
-      status = on ? 'On' : 'Off';
+      status = on ? tr('On') : tr('Off');
     }
-    final hint = part ? 'Hold to send again' : (on ? 'Hold to stop' : 'Hold to start');
+    final hint = part ? tr('Hold to send again') : (on ? tr('Hold to stop') : tr('Hold to start'));
     return Material(
       color: on || part ? p.tileOn : p.tileOff,
       borderRadius: BorderRadius.circular(20),
@@ -598,10 +599,10 @@ class _SimulatorCardState extends State<SimulatorCard> {
               duration: const Duration(seconds: 2),
               backgroundColor: error,
               content: Text(part
-                  ? 'Hold the button to send the order again to every floor.'
+                  ? tr('Hold the button to send the order again to every floor.')
                   : on
-                      ? 'Hold the button to stop the presence simulator.'
-                      : 'Hold the button to start the presence simulator.'))),
+                      ? tr('Hold the button to stop the presence simulator.')
+                      : tr('Hold the button to start the presence simulator.')))),
         onLongPress: () {
           HapticFeedback.mediumImpact();
           widget.onSet(target);
@@ -638,7 +639,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Presence simulator',
+                Text(tr('Presence simulator'),
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: p.ink)),
                 const SizedBox(height: 2),
                 Text(status,
@@ -655,7 +656,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
                 if (sim.offline.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text('Not connected: ${sim.offline.join(', ')}',
+                    child: Text(tr('Not connected: {a}', {'a': sim.offline.join(', ')}),
                         style: TextStyle(fontSize: 12, color: error)),
                   ),
                 if (pending == null)
@@ -703,13 +704,13 @@ class OfflineBoardNotice extends StatelessWidget {
   final DateTime? lastSeen;
 
   static String since(DateTime? t) {
-    if (t == null) return 'has not connected yet';
+    if (t == null) return tr('has not connected yet');
     final l = t.toLocal();
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final time = '${two(l.hour)}:${two(l.minute)}';
     final today = l.year == now.year && l.month == now.month && l.day == now.day;
-    return today ? 'offline since $time' : 'offline since ${two(l.day)}/${two(l.month)} $time';
+    return today ? tr('offline since {time}', {'time': time}) : tr('offline since {a}/{b} {time}', {'a': two(l.day), 'b': two(l.month), 'time': time});
   }
 
   @override
@@ -726,8 +727,7 @@ class OfflineBoardNotice extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'The board of this floor is ${since(lastSeen)}. '
-            'Orders won\'t be carried out.',
+            tr('The board of this floor is {a}. Orders won\'t be carried out.', {'a': since(lastSeen)}),
             style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600),
           ),
         ),
@@ -815,7 +815,7 @@ class _FloorTabs extends StatelessWidget {
           // Green: the floor's board is connected. Red: it is not.
           if (board != null) ...[
             Tooltip(
-              message: board.online ? 'Board connected' : 'Board not connected',
+              message: board.online ? tr('Board connected') : tr('Board not connected'),
               child: Container(
                 width: 9,
                 height: 9,
@@ -837,7 +837,7 @@ class _FloorTabs extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
               decoration: BoxDecoration(
                   color: FloorPalette.warm, borderRadius: BorderRadius.circular(999)),
-              child: Text('$on on',
+              child: Text(tr('{on} on', {'on': on}),
                   style: const TextStyle(
                       color: FloorPalette.onWarm, fontSize: 11, fontWeight: FontWeight.w700)),
             ),
@@ -863,7 +863,7 @@ class _RoomGrid extends StatelessWidget {
     if (rooms.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text('No rooms on this floor yet.',
+        child: Text(tr('No rooms on this floor yet.'),
             textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
       );
     }
@@ -884,9 +884,9 @@ class _RoomGrid extends StatelessWidget {
 /// Lock label for a set of lamps, from what the board reports.
 String _lockLabel(List<Lamp> lamps) {
   final n = lamps.where((l) => l.lockstate).length;
-  if (n == 0) return 'Unlocked';
-  if (n == lamps.length) return 'Locked';
-  return '$n locked';
+  if (n == 0) return tr('Unlocked');
+  if (n == lamps.length) return tr('Locked');
+  return tr('{n} locked', {'n': n});
 }
 
 class _RoomCard extends StatelessWidget {
@@ -947,7 +947,7 @@ class _RoomCard extends StatelessWidget {
   }
 
   Widget _badge(FloorPalette p, List<Lamp> lamps) {
-    final label = lamps.isEmpty ? 'No lamps' : _lockLabel(lamps);
+    final label = lamps.isEmpty ? tr('No lamps') : _lockLabel(lamps);
     final locked = lamps.any((l) => l.lockstate);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -983,7 +983,7 @@ class _RoomCard extends StatelessWidget {
         children: [
           _icon(p, on > 0),
           const SizedBox(height: 18),
-          Text(capitalize(room.type).toUpperCase(),
+          Text(roomTypeLabel(room.type).toUpperCase(),
               style: TextStyle(
                   fontSize: 10, letterSpacing: 1, color: p.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
@@ -994,8 +994,8 @@ class _RoomCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
               lamps.isEmpty
-                  ? 'No lamps'
-                  : '${_countLabel(lamps.length, 'lamp', 'lamps')} · $on on',
+                  ? tr('No lamps')
+                  : tr('{a} · {on} on', {'a': _countLabel(lamps.length, 'lamp', 'lamps'), 'on': on}),
               style: TextStyle(fontSize: 12, color: p.muted)),
           const SizedBox(height: 6),
           _badge(p, lamps),
@@ -1010,7 +1010,7 @@ class _RoomCard extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(capitalize(room.type).toUpperCase(),
+            Text(roomTypeLabel(room.type).toUpperCase(),
                 style: TextStyle(
                     fontSize: 10, letterSpacing: 1, color: p.muted, fontWeight: FontWeight.w700)),
             Text(room.name,
@@ -1042,14 +1042,14 @@ class _RoomCard extends StatelessWidget {
         Icon(roomIcon(r.type), size: 14, color: on > 0 ? const Color(0xFFE0A21C) : p.muted),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(main ? 'Main' : r.name,
+          child: Text(main ? tr('Main') : r.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.ink)),
         ),
       ]),
       const SizedBox(height: 2),
-      Text(lamps.isEmpty ? 'No lamps' : '${lamps.length} · $on on',
+      Text(lamps.isEmpty ? tr('No lamps') : tr('{length} · {on} on', {'length': lamps.length, 'on': on}),
           style: TextStyle(fontSize: 12, color: p.muted)),
     ]);
   }
@@ -1113,13 +1113,12 @@ class _RoomSheet extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
                         Text(
-                            '${floor.name} · ${_countLabel(all.length, 'lamp', 'lamps')} · '
-                            '${all.where((l) => l.isOn).length} on',
+                            tr('{name} · {a} · {b} on', {'name': floor.name, 'a': _countLabel(all.length, 'lamp', 'lamps'), 'b': all.where((l) => l.isOn).length}),
                             style: TextStyle(color: p.muted, fontSize: 13)),
                       ]),
                     ),
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: tr('Close'),
                       onPressed: () => Navigator.of(context).pop(),
                       icon: Icon(Icons.close_rounded, color: p.muted),
                     ),
@@ -1138,7 +1137,7 @@ class _RoomSheet extends StatelessWidget {
                           ),
                           onPressed: () => setAll(true),
                           icon: const Icon(Icons.lightbulb_rounded),
-                          label: const Text('All on'),
+                          label: Text(tr('All on')),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1151,7 +1150,7 @@ class _RoomSheet extends StatelessWidget {
                           ),
                           onPressed: () => setAll(false),
                           icon: const Icon(Icons.lightbulb_outline_rounded),
-                          label: const Text('All off'),
+                          label: Text(tr('All off')),
                         ),
                       ),
                     ]),
@@ -1164,8 +1163,7 @@ class _RoomSheet extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                            'Only part of ${floor.name} is shown on this phone, '
-                            'so the wall switch lock buttons are hidden.',
+                            tr('Only part of {name} is shown on this phone, so the wall switch lock buttons are hidden.', {'name': floor.name}),
                             style: TextStyle(color: p.muted, fontSize: 12.5)),
                       ),
                     ]),
@@ -1179,7 +1177,7 @@ class _RoomSheet extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                              'No lamps in this room yet. Add them in Operator > Configuration.',
+                              tr('No lamps in this room yet. Add them in Operator > Configuration.'),
                               textAlign: TextAlign.center,
                               style: TextStyle(color: p.muted)),
                         ),
@@ -1304,14 +1302,14 @@ class _LampTileState extends State<LampTile> {
     if (pending != null) {
       final what = pending == 0 ? 'off' : '$pending%';
       status = _late
-          ? 'The board did not answer ($what). Showing the real level.'
-          : 'Sent $what, waiting for the board';
+          ? tr('The board did not answer ({what}). Showing the real level.', {'what': what})
+          : tr('Sent {what}, waiting for the board', {'what': what});
     } else if (lockPending != null) {
       status = _late
-          ? 'The board did not answer the lock.'
-          : (lockPending ? 'Locking the wall switch...' : 'Unlocking the wall switch...');
+          ? tr('The board did not answer the lock.')
+          : (lockPending ? tr('Locking the wall switch...') : tr('Unlocking the wall switch...'));
     } else {
-      status = on ? 'On' : 'Off';
+      status = on ? tr('On') : tr('Off');
     }
 
     return AnimatedContainer(
@@ -1326,7 +1324,7 @@ class _LampTileState extends State<LampTile> {
         Row(children: [
           Semantics(
             button: true,
-            label: on ? 'Turn ${l.name} off' : 'Turn ${l.name} on',
+            label: on ? tr('Turn {name} off', {'name': l.name}) : tr('Turn {name} on', {'name': l.name}),
             child: GestureDetector(
               onTap: () {
                 widget.onLevel(on ? 0 : 100);
@@ -1377,8 +1375,8 @@ class _LampTileState extends State<LampTile> {
           if (widget.lockEnabled)
             Tooltip(
             message: l.lockstate
-                ? 'Wall switch locked. Tap to unlock.'
-                : 'Wall switch works. Tap to lock it.',
+                ? tr('Wall switch locked. Tap to unlock.')
+                : tr('Wall switch works. Tap to lock it.'),
             child: InkResponse(
               onTap: () {
                 widget.onLock(!l.lockstate);

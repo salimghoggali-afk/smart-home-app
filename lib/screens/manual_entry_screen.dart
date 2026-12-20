@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../core/firebase_link_config.dart';
+import '../core/i18n.dart';
 
 /// Lets the user type or paste the Firebase details.
 class ManualEntryScreen extends StatefulWidget {
@@ -50,13 +51,13 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     final raw = data?.text ?? '';
     if (!mounted) return;
     if (raw.trim().isEmpty) {
-      _snack('The clipboard is empty. Copy google-services.json first.');
+      _snack(tr('The clipboard is empty. Copy google-services.json first.'));
       return;
     }
     try {
       _fill(FirebaseLinkConfig.parse(raw,
           androidPackage: 'com.ghoggalisalim.smarthome'));
-      _snack('Details filled in from the clipboard.');
+      _snack(tr('Details filled in from the clipboard.'));
     } on FormatException catch (e) {
       _snack(e.message);
     }
@@ -93,7 +94,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   String? Function(String?) _rule(RegExp re, String msg, {bool optional = false}) =>
       (v) {
         final t = (v ?? '').trim();
-        if (t.isEmpty) return optional ? null : 'Required';
+        if (t.isEmpty) return optional ? null : tr('Required');
         return re.hasMatch(t) ? null : msg;
       };
 
@@ -116,7 +117,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Project details')),
+      appBar: AppBar(title: Text(tr('Project details'))),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -130,32 +131,32 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   leading: Icon(Icons.content_paste_rounded,
                       color: scheme.onSecondaryContainer),
-                  title: Text('Paste google-services.json',
+                  title: Text(tr('Paste google-services.json'),
                       style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: scheme.onSecondaryContainer)),
-                  subtitle: Text('Copy the whole file, then tap here',
+                  subtitle: Text(tr('Copy the whole file, then tap here'),
                       style: TextStyle(color: scheme.onSecondaryContainer)),
                   onTap: _paste,
                 ),
               ),
               const SizedBox(height: 24),
-              field(_apiKey, 'API key', 'AIza…',
-                  _rule(RegExp(r'^AIza[0-9A-Za-z_\-]{35}$'), 'Starts with AIza, 39 characters')),
-              field(_appId, 'Android app ID', '1:123456789:android:abc…',
-                  _rule(RegExp(r'^1:\d+:android:[0-9a-f]+$'), 'Looks like 1:123:android:abc')),
-              field(_projectId, 'Project ID', 'my-home-1234',
-                  _rule(RegExp(r'^[a-z0-9][a-z0-9\-]{4,29}$'), 'Lower case letters, numbers and -')),
-              field(_sender, 'Project number (sender ID)', '123456789',
-                  _rule(RegExp(r'^\d+$'), 'Numbers only'),
+              field(_apiKey, tr('API key'), tr('AIza…'),
+                  _rule(RegExp(r'^AIza[0-9A-Za-z_\-]{35}$'), tr('Starts with AIza, 39 characters'))),
+              field(_appId, tr('Android app ID'), '1:123456789:android:abc…',
+                  _rule(RegExp(r'^1:\d+:android:[0-9a-f]+$'), tr('Looks like 1:123:android:abc'))),
+              field(_projectId, tr('Project ID'), 'my-home-1234',
+                  _rule(RegExp(r'^[a-z0-9][a-z0-9\-]{4,29}$'), tr('Lower case letters, numbers and -'))),
+              field(_sender, tr('Project number (sender ID)'), '123456789',
+                  _rule(RegExp(r'^\d+$'), tr('Numbers only')),
                   type: TextInputType.number),
               field(
                   _db,
-                  'Realtime Database URL',
+                  tr('Realtime Database URL'),
                   'https://my-home-default-rtdb.firebaseio.com',
                   _rule(
                       RegExp(r'^https://[a-z0-9\-\.]+(firebaseio\.com|firebasedatabase\.app)/?$'),
-                      'Must be a firebaseio.com or firebasedatabase.app address',
+                      tr('Must be a firebaseio.com or firebasedatabase.app address'),
                       optional: true),
                   type: TextInputType.url),
               AnimatedCrossFade(
@@ -167,18 +168,18 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                   child: TextButton.icon(
                     onPressed: () => setState(() => _more = true),
                     icon: const Icon(Icons.expand_more_rounded),
-                    label: const Text('More options'),
+                    label: Text(tr('More options')),
                   ),
                 ),
                 secondChild: Column(children: [
-                  field(_bucket, 'Storage bucket (optional)',
+                  field(_bucket, tr('Storage bucket (optional)'),
                       'my-home.appspot.com', (_) => null),
-                  field(_webClient, 'Web client ID (optional)',
-                      'For Google sign-in later', (_) => null),
+                  field(_webClient, tr('Web client ID (optional)'),
+                      tr('For Google sign-in later'), (_) => null),
                 ]),
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _continue, child: const Text('Continue')),
+              FilledButton(onPressed: _continue, child: Text(tr('Continue'))),
             ],
           ),
         ),

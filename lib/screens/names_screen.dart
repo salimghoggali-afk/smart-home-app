@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
+import '../core/i18n.dart';
 
 /// Settings > Names: rename the home, its floors, rooms and lamps, without
 /// the operator code. Nothing can be added or removed here (that stays in
@@ -22,8 +23,8 @@ class NamesScreen extends StatelessWidget {
         stream: repo.watchHomes(),
         builder: (context, snap) {
           if (snap.hasError) {
-            return const _Message(
-              'Could not load the home. Check the internet.',
+            return _Message(
+              tr('Could not load the home. Check the internet.'),
             );
           }
           final all = snap.data;
@@ -32,7 +33,7 @@ class NamesScreen extends StatelessWidget {
           }
           final homes = [for (final h in vis.visible(all)) vis.filter(h)];
           if (homes.isEmpty) {
-            return const _Message('No home is shown on this phone.');
+            return _Message(tr('No home is shown on this phone.'));
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -41,10 +42,8 @@ class NamesScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
                 child: Text(
                   isOwner
-                      ? 'Tap a name to change it. To add or remove floors, rooms '
-                            'or lamps, use Operator > Configuration.'
-                      : 'Only the owner\'s account can change names. Sign in with '
-                            'the owner account on this phone to rename.',
+                      ? tr('Tap a name to change it. To add or remove floors, rooms or lamps, use Operator > Configuration.')
+                      : tr('Only the owner\'s account can change names. Sign in with the owner account on this phone to rename.'),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -84,7 +83,7 @@ class _HomeNames extends StatelessWidget {
             children: [
               _NameTile(
                 icon: Icons.home_rounded,
-                kind: 'Home',
+                kind: tr('Home'),
                 name: home.name,
                 bold: true,
                 enabled: enabled,
@@ -94,7 +93,7 @@ class _HomeNames extends StatelessWidget {
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 _NameTile(
                   icon: Icons.layers_outlined,
-                  kind: 'Floor',
+                  kind: tr('Floor'),
                   name: f.name,
                   indent: 12,
                   bold: true,
@@ -109,7 +108,7 @@ class _HomeNames extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(44, 8, 16, 2),
                     child: Text(
-                      'Lamps in no room',
+                      tr('Lamps in no room'),
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
                         fontSize: 13,
@@ -123,7 +122,7 @@ class _HomeNames extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'No floors yet.',
+                    tr('No floors yet.'),
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
@@ -139,7 +138,7 @@ class _HomeNames extends StatelessWidget {
     children: [
       _NameTile(
         icon: roomIcon(r.type),
-        kind: r.isSub ? 'Part of a room' : 'Room',
+        kind: r.isSub ? tr('Part of a room') : tr('Room'),
         name: r.name,
         indent: indent,
         enabled: enabled,
@@ -151,7 +150,7 @@ class _HomeNames extends StatelessWidget {
 
   Widget _lampTile(Floor f, Lamp l, double indent) => _NameTile(
     icon: Icons.tungsten_outlined,
-    kind: 'Lamp ${l.position}',
+    kind: tr('Lamp {position}', {'position': l.position}),
     name: l.name,
     indent: indent,
     dense: true,
@@ -186,22 +185,22 @@ class _NameTile extends StatelessWidget {
     final n = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('Rename ${kind.toLowerCase()}'),
+        title: Text(tr('Rename {a}', {'a': kind.toLowerCase()})),
         content: TextField(
           controller: c,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: InputDecoration(labelText: tr('Name')),
           onSubmitted: (v) => Navigator.pop(d, v),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(d, c.text),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -213,14 +212,14 @@ class _NameTile extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Renamed to "$value".')));
+          ..showSnackBar(SnackBar(content: Text(tr('Renamed to "{value}".', {'value': value}))));
       }
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Could not save. Check the internet and the database rules.',
+              tr('Could not save. Check the internet and the database rules.'),
             ),
           ),
         );

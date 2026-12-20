@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'firebase_link_config.dart';
+import '../core/i18n.dart';
 
 /// Result of checking a config against Google's servers.
 class LinkCheck {
@@ -58,25 +59,24 @@ class LinkService {
         final body = jsonDecode(res.body) as Map;
         final id = body['projectId']?.toString();
         if (id != null && id != config.projectId && id != config.messagingSenderId) {
-          return const LinkCheck.error(
-              'The API key belongs to another Firebase project.');
+          return LinkCheck.error(
+              tr('The API key belongs to another Firebase project.'));
         }
         return const LinkCheck.ok();
       }
       final text = res.body;
       if (text.contains('API_KEY_INVALID') || text.contains('API key not valid')) {
-        return const LinkCheck.error('Google says this API key is not valid.');
+        return LinkCheck.error(tr('Google says this API key is not valid.'));
       }
       if (text.contains('SERVICE_DISABLED') || text.contains('has not been used')) {
-        return const LinkCheck.warning(
-            'Authentication is not turned on in this Firebase project yet. '
-            'You can link it now and turn it on later in the console.');
+        return LinkCheck.warning(
+            tr('Authentication is not turned on in this Firebase project yet. You can link it now and turn it on later in the console.'));
       }
-      return const LinkCheck.warning(
-          'The key could not be fully checked, but the app can still try it.');
+      return LinkCheck.warning(
+          tr('The key could not be fully checked, but the app can still try it.'));
     } catch (_) {
-      return const LinkCheck.warning(
-          'No internet connection, so the project was not checked online.');
+      return LinkCheck.warning(
+          tr('No internet connection, so the project was not checked online.'));
     }
   }
 

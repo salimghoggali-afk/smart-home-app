@@ -18,6 +18,7 @@ import 'link_start_screen.dart';
 import 'settings_screen.dart';
 import 'names_screen.dart';
 import 'unlock_sheet.dart';
+import '../core/i18n.dart';
 
 enum _Page { home, configuration, boards, profile, names, display, visibility, wifi }
 
@@ -111,19 +112,18 @@ class _HomeShellState extends State<HomeShell> {
       context: context,
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.link_off_rounded),
-        title: const Text('Unlink this home?'),
-        content: const Text(
-          'You will be signed out and the app will forget this Firebase project. '
-          'The home data stays in Firebase.',
+        title: Text(tr('Unlink this home?')),
+        content: Text(
+          tr('You will be signed out and the app will forget this Firebase project. The home data stays in Firebase.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Unlink'),
+            child: Text(tr('Unlink')),
           ),
         ],
       ),
@@ -176,13 +176,13 @@ class _HomeShellState extends State<HomeShell> {
         }
         final title = switch (page) {
           _Page.home => '',
-          _Page.configuration => 'Configuration',
-          _Page.boards => 'Boards',
-          _Page.profile => 'Profile',
-          _Page.names => 'Names',
-          _Page.display => 'Display',
-          _Page.visibility => 'Shown on this phone',
-          _Page.wifi => 'Board Wi-Fi',
+          _Page.configuration => tr('Configuration'),
+          _Page.boards => tr('Boards'),
+          _Page.profile => tr('Profile'),
+          _Page.names => tr('Names'),
+          _Page.display => tr('Display'),
+          _Page.visibility => tr('Shown on this phone'),
+          _Page.wifi => tr('Board Wi-Fi'),
         };
         final dark = Theme.of(context).brightness == Brightness.dark;
         // The phone's back button returns to the home page from any menu
@@ -336,7 +336,7 @@ class _HomeShellState extends State<HomeShell> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            isOwner ? 'Owner' : 'Member',
+                            isOwner ? tr('Owner') : tr('Member'),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onPrimaryContainer,
                             ),
@@ -354,7 +354,7 @@ class _HomeShellState extends State<HomeShell> {
               icon: page == _Page.home
                   ? Icons.home_rounded
                   : Icons.home_outlined,
-              label: 'Home',
+              label: tr('Home'),
               selected: page == _Page.home,
               onTap: () => _open(_Page.home),
             ),
@@ -372,27 +372,27 @@ class _HomeShellState extends State<HomeShell> {
                 ),
             group(
               icon: Icons.engineering_outlined,
-              label: 'Operator',
+              label: tr('Operator'),
               open: _lock.operatorUnlocked,
               expanded: page == _Page.configuration || page == _Page.boards,
               children: [
                 item(
                   icon: Icons.tune_rounded,
-                  label: 'Configuration',
+                  label: tr('Configuration'),
                   selected: page == _Page.configuration,
                   indent: 16,
                   onTap: () => _open(_Page.configuration),
                 ),
                 item(
                   icon: Icons.developer_board_rounded,
-                  label: 'Boards',
+                  label: tr('Boards'),
                   selected: page == _Page.boards,
                   indent: 16,
                   onTap: () => _open(_Page.boards),
                 ),
                 item(
                   icon: Icons.link_off_rounded,
-                  label: 'Unlink the home',
+                  label: tr('Unlink the home'),
                   indent: 16,
                   onTap: _unlinkProtected,
                 ),
@@ -400,7 +400,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             group(
               icon: Icons.settings_outlined,
-              label: 'Settings',
+              label: tr('Settings'),
               open: _lock.settingsUnlocked,
               expanded:
                   page == _Page.profile ||
@@ -411,35 +411,35 @@ class _HomeShellState extends State<HomeShell> {
               children: [
                 item(
                   icon: Icons.person_outline_rounded,
-                  label: 'Profile',
+                  label: tr('Profile'),
                   selected: page == _Page.profile,
                   indent: 16,
                   onTap: () => _open(_Page.profile),
                 ),
                 item(
                   icon: Icons.drive_file_rename_outline_rounded,
-                  label: 'Names',
+                  label: tr('Names'),
                   selected: page == _Page.names,
                   indent: 16,
                   onTap: () => _open(_Page.names),
                 ),
                 item(
                   icon: Icons.palette_outlined,
-                  label: 'Display',
+                  label: tr('Display'),
                   selected: page == _Page.display,
                   indent: 16,
                   onTap: () => _open(_Page.display),
                 ),
                 item(
                   icon: Icons.visibility_outlined,
-                  label: 'Shown on this phone',
+                  label: tr('Shown on this phone'),
                   selected: page == _Page.visibility,
                   indent: 16,
                   onTap: () => _open(_Page.visibility),
                 ),
                 item(
                   icon: Icons.wifi_rounded,
-                  label: 'Board Wi-Fi',
+                  label: tr('Board Wi-Fi'),
                   selected: page == _Page.wifi,
                   indent: 16,
                   onTap: () => _open(_Page.wifi),
@@ -452,7 +452,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             item(
               icon: Icons.logout_rounded,
-              label: 'Sign out',
+              label: tr('Sign out'),
               onTap: _signOut,
             ),
           ],
@@ -467,12 +467,11 @@ class _OwnerOnly extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.all(32),
         child: Text(
-          'Configuration is unlocked, but only the owner\'s account can change the home. '
-          'Sign in with the owner account on this phone to configure it.',
+          tr('Configuration is unlocked, but only the owner\'s account can change the home. Sign in with the owner account on this phone to configure it.'),
           textAlign: TextAlign.center,
         ),
       ),
@@ -496,18 +495,17 @@ class _NoAccess extends StatelessWidget {
       body: SafeArea(
         child: HomeMessage(
           icon: Icons.hourglass_top_rounded,
-          title: 'Waiting for access',
+          title: tr('Waiting for access'),
           body:
-              'You are signed in as $email, but the owner has not given you '
-              'access to this home yet.',
+              tr('You are signed in as {email}, but the owner has not given you access to this home yet.', {'email': email}),
           action: Column(
             children: [
               FilledButton(
                 onPressed: onRetry,
-                child: const Text('Check again'),
+                child: Text(tr('Check again')),
               ),
               const SizedBox(height: 8),
-              TextButton(onPressed: onSignOut, child: const Text('Sign out')),
+              TextButton(onPressed: onSignOut, child: Text(tr('Sign out'))),
             ],
           ),
         ),

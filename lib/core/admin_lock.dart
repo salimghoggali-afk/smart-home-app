@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../core/i18n.dart';
 
 /// Locks for the Operator menu (daily operator code) and the Settings menu
 /// (the user's own password).
@@ -30,9 +31,8 @@ class AdminLock {
 
   static const unlockFor = Duration(minutes: 5);
   static const digits = 8;
-  static const defaultContact =
-      'To get today\'s operator code, contact Mr. Karim HADDAD '
-      '(+213 674 43 45 78).';
+  static String get defaultContact =>
+      tr('To get today\'s operator code, contact Mr. Karim HADDAD (+213 674 43 45 78).');
 
   static const _shareA = String.fromEnvironment('OP_A');
   static const _shareB = String.fromEnvironment('OP_B');
@@ -67,8 +67,7 @@ class AdminLock {
       return (
         ready: false,
         contact: contact,
-        problem: 'This copy of the app has no operator key. '
-            'Install the official version.'
+        problem: tr('This copy of the app has no operator key. Install the official version.')
       );
     }
     return (ready: true, contact: contact, problem: null);

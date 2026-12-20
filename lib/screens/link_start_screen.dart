@@ -6,6 +6,7 @@ import '../ui/app_logo.dart';
 import 'auth_gate.dart';
 import 'manual_entry_screen.dart';
 import 'qr_scan_screen.dart';
+import '../core/i18n.dart';
 
 /// Start screen: links the app to a Firebase project, by QR code or by hand.
 class LinkStartScreen extends StatefulWidget {
@@ -94,13 +95,13 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
                     const SizedBox(height: 48),
                     const Center(child: AppLogo(size: 96)),
                     const SizedBox(height: 32),
-                    Text('Welcome to My Home',
+                    Text(tr('Welcome to My Home'),
                         textAlign: TextAlign.center,
                         style: text.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 12),
                     Text(
-                      'Link the app to your home\'s Firebase project to get started.',
+                      tr('Link the app to your home\'s Firebase project to get started.'),
                       textAlign: TextAlign.center,
                       style: text.bodyLarge
                           ?.copyWith(color: scheme.onSurfaceVariant),
@@ -112,12 +113,12 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
                     FilledButton.icon(
                       onPressed: _scan,
                       icon: const Icon(Icons.qr_code_scanner_rounded),
-                      label: const Text('Scan QR code'),
+                      label: Text(tr('Scan QR code')),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: _help,
-                      child: Text("Can't scan?",
+                      child: Text(tr('Can\'t scan?'),
                           style: TextStyle(color: scheme.onSurfaceVariant)),
                     ),
                     const SizedBox(height: 16),
@@ -178,12 +179,12 @@ class _StepsCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         child: Column(children: [
-          step(Icons.qr_code_2_rounded, 'Scan the link code',
-              'The QR code holds the details of your home\'s Firebase project.'),
-          step(Icons.verified_user_outlined, 'Check and confirm',
-              'The app checks the project before it saves it.'),
-          step(Icons.person_outline_rounded, 'Sign in',
-              'The first account created becomes the owner of the home.'),
+          step(Icons.qr_code_2_rounded, tr('Scan the link code'),
+              tr('The QR code holds the details of your home\'s Firebase project.')),
+          step(Icons.verified_user_outlined, tr('Check and confirm'),
+              tr('The app checks the project before it saves it.')),
+          step(Icons.person_outline_rounded, tr('Sign in'),
+              tr('The first account created becomes the owner of the home.')),
         ]),
       ),
     );
@@ -225,7 +226,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     } catch (e) {
       setState(() {
         _linking = false;
-        _error = 'Firebase could not start with these details.';
+        _error = tr('Firebase could not start with these details.');
       });
     }
   }
@@ -249,7 +250,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                         ?.copyWith(color: scheme.onSurfaceVariant)),
               ),
               Expanded(
-                child: Text(value ?? 'Not set',
+                child: Text(value ?? tr('Not set'),
                     style: text.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                         color: value == null ? scheme.outline : null)),
@@ -266,7 +267,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2)),
         const SizedBox(width: 12),
-        Text('Checking the project online…', style: text.bodyMedium),
+        Text(tr('Checking the project online…'), style: text.bodyMedium),
       ]);
     } else {
       final (icon, color, msg) = !check.ok
@@ -276,7 +277,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               : (
                   Icons.check_circle_outline_rounded,
                   scheme.primary,
-                  'The project answered. Everything looks good.'
+                  tr('The project answered. Everything looks good.')
                 );
       status = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: color),
@@ -292,17 +293,17 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Link this project?',
+          Text(tr('Link this project?'),
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(children: [
-                row('Project', c.projectId),
-                row('Database', c.databaseUrl),
-                row('Storage', c.storageBucket),
-                row('Google sign-in', c.webClientId == null ? null : 'Ready'),
+                row(tr('Project'), c.projectId),
+                row(tr('Database'), c.databaseUrl),
+                row(tr('Storage'), c.storageBucket),
+                row(tr('Google sign-in'), c.webClientId == null ? null : tr('Ready')),
               ]),
             ),
           ),
@@ -321,12 +322,12 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Text('Link project'),
+                : Text(tr('Link project')),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
         ],
       ),
@@ -351,16 +352,16 @@ class _HelpSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Can't scan the code?",
+            Text(tr('Can\'t scan the code?'),
                 style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
-            p('Ask for a new link QR code, or make it yourself with the QR maker page from google-services.json.'),
-            p('Check that the camera is allowed for My Home in the phone settings, and that the code is well lit.'),
+            p(tr('Ask for a new link QR code, or make it yourself with the QR maker page from google-services.json.')),
+            p(tr('Check that the camera is allowed for My Home in the phone settings, and that the code is well lit.')),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: onManual,
               icon: const Icon(Icons.edit_note_rounded),
-              label: const Text('Enter the details by hand'),
+              label: Text(tr('Enter the details by hand')),
             ),
           ],
         ),

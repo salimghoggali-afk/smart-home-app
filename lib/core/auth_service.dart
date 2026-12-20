@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../core/i18n.dart';
 
 /// What the signed-in person may do in this home.
 enum AccessLevel { owner, member, none }
@@ -95,34 +96,33 @@ class AuthService {
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'invalid-email':
-          return 'This email address is not valid.';
+          return tr('This email address is not valid.');
         case 'user-disabled':
-          return 'This account is turned off.';
+          return tr('This account is turned off.');
         case 'user-not-found':
         case 'wrong-password':
         case 'invalid-credential':
-          return 'The email or password is wrong.';
+          return tr('The email or password is wrong.');
         case 'email-already-in-use':
-          return 'An account with this email already exists. Sign in instead.';
+          return tr('An account with this email already exists. Sign in instead.');
         case 'weak-password':
-          return 'The password is too weak. Use at least 8 characters.';
+          return tr('The password is too weak. Use at least 8 characters.');
         case 'operation-not-allowed':
-          return 'Email sign-in is not turned on in this Firebase project. '
-              'Turn it on in Authentication > Sign-in method.';
+          return tr('Email sign-in is not turned on in this Firebase project. Turn it on in Authentication > Sign-in method.');
         case 'network-request-failed':
-          return 'No internet connection.';
+          return tr('No internet connection.');
         case 'too-many-requests':
-          return 'Too many tries. Please wait a moment.';
+          return tr('Too many tries. Please wait a moment.');
       }
-      return e.message ?? 'Sign-in failed (${e.code}).';
+      return e.message ?? tr('Sign-in failed ({code}).', {'code': e.code});
     }
     if (e is FirebaseException && e.code == 'permission-denied') {
-      return 'The database refused access. Check the database rules.';
+      return tr('The database refused access. Check the database rules.');
     }
     if (e is FirebaseException) {
-      return 'Firebase error (${e.code}): ${e.message ?? ''}';
+      return tr('Firebase error ({code}): {a}', {'code': e.code, 'a': e.message ?? ''});
     }
     final t = e.toString();
-    return 'Something went wrong: ${t.length > 160 ? t.substring(0, 160) : t}';
+    return tr('Something went wrong: {a}', {'a': t.length > 160 ? t.substring(0, 160) : t});
   }
 }
