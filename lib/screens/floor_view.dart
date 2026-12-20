@@ -394,9 +394,9 @@ class _FloorPage extends StatelessWidget {
             label: locked == 0 ? 'No switch locked' : '$locked locked',
           ),
         ]),
-        // The presence simulator acts on the whole home: hidden when this
-        // phone shows only part of it.
-        if (!home.partlyShown) ...[
+        // Like the lock buttons: hidden while the open floor is only partly
+        // shown on this phone.
+        if (floor == null || !floor.partlyShown) ...[
           const SizedBox(height: 12),
           SimulatorCard(
             key: ValueKey('sim${home.index}'),

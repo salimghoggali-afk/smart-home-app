@@ -163,7 +163,6 @@ class Home {
     this.index = 0,
     this.simulatorOrder,
     this.simulatorState = false,
-    this.partlyShown = false,
   });
   final String id;
   final String name;
@@ -177,20 +176,14 @@ class Home {
   final Object? simulatorOrder;
   final bool simulatorState;
 
-  /// True when this phone shows only part of the home ("Shown on this
-  /// phone"): a floor or a room is left out. The presence simulator acts on
-  /// the whole home, so it is hidden then.
-  final bool partlyShown;
-
   /// The same home with other floors (used by the per-phone filter).
-  Home withFloors(List<Floor> f, {bool partlyShown = false}) => Home(
+  Home withFloors(List<Floor> f) => Home(
         id: id,
         name: name,
         floors: f,
         index: index,
         simulatorOrder: simulatorOrder,
         simulatorState: simulatorState,
-        partlyShown: partlyShown,
       );
 
   int get roomCount => floors.fold(0, (n, f) => n + f.rooms.length);

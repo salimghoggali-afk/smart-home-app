@@ -121,8 +121,7 @@ class VisibilitySettings extends ChangeNotifier {
         if (f.rooms.any((r) => showsRoom(r.id)))
           _limit(f),
     ];
-    return h.withFloors(floors,
-        partlyShown: floors.length < h.floors.length || floors.any((f) => f.partlyShown));
+    return h.withFloors(floors);
   }
 
   /// A floor with only the shown rooms, and only their lamps.
