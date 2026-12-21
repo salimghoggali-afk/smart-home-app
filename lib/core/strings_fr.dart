@@ -1098,4 +1098,45 @@ const frStrings = <String, String>{
       'Afficher mon code QR',
   'To use your account on another phone':
       'Pour utiliser votre compte sur un autre téléphone',
+  // v2.3: per-floor presence simulator, floor-only users
+  '{home}: {floors}':
+      '{home} : {floors}',
+  'Only the owner can add users. Choose for each user which homes or floors they get. Then show them their QR code: they scan it with My Home and type the password you gave them.':
+      'Seul le propriétaire peut ajouter des utilisateurs. Choisissez pour chaque utilisateur les maisons ou les étages qu’il reçoit. Montrez-lui ensuite son code QR : il le scanne avec My Home et tape le mot de passe que vous lui avez donné.',
+  'The user always has the presence simulator and the wall-switch locks of their floors.':
+      'L’utilisateur a toujours le simulateur de présence et les verrous des interrupteurs de ses étages.',
+  'Only some floors':
+      'Seulement certains étages',
+  'Some floors':
+      'Certains étages',
+  'The user gets each ticked floor with all its rooms and lamps. They can rename their floors, but not the home.':
+      'L’utilisateur reçoit chaque étage coché avec toutes ses pièces et lampes. Il peut renommer ses étages, mais pas la maison.',
+  '1 room':
+      '1 pièce',
+  '{n} rooms':
+      '{n} pièces',
+  'Tap a name to change it: your floors, and the home when it is entirely yours. Your names are only for you: the owner and the other users keep theirs.':
+      'Touchez un nom pour le changer : vos étages, et la maison quand elle est entièrement à vous. Vos noms ne sont que pour vous : le propriétaire et les autres utilisateurs gardent les leurs.',
+  'This floor is only partly shown on this phone, so its presence simulator cannot be changed here.':
+      'Cet étage n’est affiché qu’en partie sur ce téléphone, son simulateur de présence ne peut donc pas être changé ici.',
+  'Starting the presence simulator on {floor}...':
+      'Démarrage du simulateur de présence sur {floor}...',
+  'Stopping the presence simulator on {floor}...':
+      'Arrêt du simulateur de présence sur {floor}...',
+  'Hold to stop every floor':
+      'Maintenez pour arrêter tous les étages',
+  'Hold to start every floor':
+      'Maintenez pour démarrer tous les étages',
+  'Hold the button to stop the presence simulator on every floor. Hold a floor tab for one floor only.':
+      'Maintenez le bouton pour arrêter le simulateur de présence sur tous les étages. Maintenez l’onglet d’un étage pour cet étage seulement.',
+  'Hold the button to start the presence simulator on every floor. Hold a floor tab for one floor only.':
+      'Maintenez le bouton pour démarrer le simulateur de présence sur tous les étages. Maintenez l’onglet d’un étage pour cet étage seulement.',
+  'Presence simulator: waiting for the board':
+      'Simulateur de présence : en attente de la carte',
+  'Presence simulator on':
+      'Simulateur de présence en marche',
+  'This board is not on one of your floors. You can change the Wi-Fi of your floors\' boards only.':
+      'Cette carte n’est pas sur l’un de vos étages. Vous ne pouvez changer le Wi-Fi que des cartes de vos étages.',
+  'Only the boards of your floors are listed.':
+      'Seules les cartes de vos étages sont affichées.',
 };

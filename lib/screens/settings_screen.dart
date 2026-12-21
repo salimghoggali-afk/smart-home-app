@@ -14,7 +14,7 @@ import 'board_setup_screen.dart';
 import 'share_qr_sheet.dart';
 import '../core/i18n.dart';
 
-const appVersion = '2.2.0';
+const appVersion = '2.3.0';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;

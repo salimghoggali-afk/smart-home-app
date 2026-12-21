@@ -45,76 +45,58 @@ void main() {
     expect(g.toJson(), {'all': true});
   });
 
-  test('a whole floor and single rooms', () {
-    final g = HomeGrant.parse({
-      'floors': {'1': true},
-      'rooms': {'0': {'1': true}},
-    });
+  test('chosen floors only', () {
+    final g = HomeGrant.parse({'floors': {'1': true}, 'rooms': {'0': {'1': true}}});
     final h = g.apply(_home());
-    expect(h.floors.map((f) => f.name), ['Ground', 'First']);
-    final ground = h.floors.first;
-    expect(ground.rooms.map((r) => r.name), ['Kitchen']);
-    expect(ground.lamps.map((l) => l.position), [2]);
-    // Only part of the ground floor: locks and simulator hidden there.
-    expect(ground.partlyShown, isTrue);
-    expect(h.floors.last.partlyShown, isFalse);
-  });
-
-  test('floors without anything given are left out', () {
-    final h = HomeGrant.parse({'rooms': {'1': {'0': true}}}).apply(_home());
+    // v2.2 room choices are ignored.
     expect(h.floors.map((f) => f.name), ['First']);
+    expect(h.partOnly, isTrue);
     expect(h.floors.single.partlyShown, isFalse);
+    expect(HomeGrant.parse({'all': true}).apply(_home()).partOnly, isFalse);
   });
 
-  test('ticking and unticking', () {
+  test('ticking and unticking floors', () {
     var g = const HomeGrant();
     expect(g.isEmpty, isTrue);
     expect(g.toJson(), isNull);
-    g = g.withRoom(0, 1, true);
-    expect(g.toJson(), {'rooms': {'0': {'1': true}}});
-    g = g.withFloor(0, true);
-    expect(g.toJson(), {'floors': {'0': true}});
-    expect(g.hasRoom(0, 0), isTrue);
-    g = g.withFloor(0, false);
+    g = g.withFloor(0, true).withFloor(1, true);
+    expect(g.toJson(), {'floors': {'0': true, '1': true}});
+    expect(g.hasFloor(1), isTrue);
+    g = g.withFloor(0, false).withFloor(1, false);
     expect(g.isEmpty, isTrue);
   });
 
   test('grants of a user, from the database', () {
     final m = AppUser.parseGrants({
       '0': {'all': true},
-      '2': {'rooms': {'1': {'3': true}}},
+      '2': {'floors': {'1': true}},
+      '3': {'rooms': {'1': {'3': true}}},
       '5': {'floors': {}},
     });
     expect(m.keys, [0, 2]);
-    expect(m[2]!.hasRoom(1, 3), isTrue);
+    expect(m[2]!.hasFloor(1), isTrue);
   });
 
-  test('a user\'s own names replace the names they see', () {
-    final l = Labels.parse({'h0': 'Home', 'h0f1': 'Up', 'h0f0r1': 'Cooking', 'h0f0l0': 'Big light'});
+  test('a user\'s own names: home (when whole) and floors only', () {
+    final l = Labels.parse({'h0': 'Home', 'h0f1': 'Up', 'h0f0r1': 'Cooking'});
     final h = l.apply(_home());
     expect(h.name, 'Home');
     expect(h.floors[1].name, 'Up');
-    expect(h.floors[0].rooms[1].name, 'Cooking');
-    expect(h.floors[0].lamps[0].name, 'Big light');
-    expect(h.floors[0].rooms[0].name, 'Living');
+    expect(h.floors[0].rooms[1].name, 'Kitchen'); // rooms keep their names
+    final part = l.apply(HomeGrant.parse({'floors': {'1': true}}).apply(_home()));
+    expect(part.name, 'Villa'); // only some floors: the home name stays
+    expect(part.floors.single.name, 'Up');
   });
 
-  test('"Shown on this phone" keeps a floor partly shown by the owner', () async {
+  test('"Shown on this phone" still limits a user\'s floors', () async {
     SharedPreferences.setMockInitialValues({});
     final v = VisibilitySettings.instance;
     await v.load('p-users');
-    final given = HomeGrant.parse({'rooms': {'0': {'0': true, '1': true}, '1': {'0': true}}})
-        .apply(_home());
-    // Every room of the ground floor is given, so it is not partly shown.
-    expect(given.floors.first.partlyShown, isFalse);
+    final given = HomeGrant.parse({'floors': {'0': true}}).apply(_home());
+    expect(given.floors.single.partlyShown, isFalse);
     await v.setMode(0, HomeShow.chosen);
-    await v.setRooms({'0/0/0', '0/1/0'});
-    final shown = v.filter(given);
-    expect(shown.floors.first.partlyShown, isTrue);
-    expect(shown.floors.last.partlyShown, isFalse);
-    final g2 = HomeGrant.parse({'rooms': {'0': {'0': true}}}).apply(_home());
     await v.setRooms({'0/0/0'});
-    expect(v.filter(g2).floors.single.partlyShown, isTrue);
+    expect(v.filter(given).floors.single.partlyShown, isTrue);
   });
 
   test('QR link carries the email, never a password', () {

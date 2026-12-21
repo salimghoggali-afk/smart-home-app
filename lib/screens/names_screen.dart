@@ -44,16 +44,17 @@ class NamesScreen extends StatelessWidget {
                 child: Text(
                   isOwner
                       ? tr('Tap a name to change it. To add or remove floors, rooms or lamps, use Operator > Configuration.')
-                      : tr('Tap a name to change it. Your names are only for you: the owner and the other users keep theirs.'),
+                      : tr('Tap a name to change it: your floors, and the home when it is entirely yours. Your names are only for you: the owner and the other users keep theirs.'),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
               for (final h in homes)
-                // The owner renames for everyone; a user's names are their
-                // own (HomeRepository.userScope).
-                _HomeNames(repo: repo, home: h, enabled: true),
+                // The owner renames everything for everyone. A user renames
+                // only their floors, and the home when it is entirely theirs;
+                // the names are their own (HomeRepository.userScope).
+                _HomeNames(repo: repo, home: h, enabled: true, floorsOnly: !isOwner),
             ],
           );
         },
@@ -67,11 +68,15 @@ class _HomeNames extends StatelessWidget {
     required this.repo,
     required this.home,
     required this.enabled,
+    this.floorsOnly = false,
   });
 
   final HomeRepository repo;
   final Home home;
   final bool enabled;
+
+  /// A user (v2.3): only the home and floor names are shown.
+  final bool floorsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +94,7 @@ class _HomeNames extends StatelessWidget {
                 kind: tr('Home'),
                 name: home.name,
                 bold: true,
-                enabled: enabled,
+                enabled: enabled && !(floorsOnly && home.partOnly),
                 onSave: (n) => repo.renameHome(home.index, n),
               ),
               for (final f in home.floors) ...[
@@ -103,11 +108,12 @@ class _HomeNames extends StatelessWidget {
                   enabled: enabled,
                   onSave: (n) => repo.renameFloor(home.index, f.index, n),
                 ),
+                if (!floorsOnly)
                 for (final r in f.rooms) ...[
                   _roomTile(f, r, 28),
                   for (final s in r.subRooms) _roomTile(f, s, 44),
                 ],
-                if (f.freeLamps.isNotEmpty) ...[
+                if (!floorsOnly && f.freeLamps.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(44, 8, 16, 2),
                     child: Text(

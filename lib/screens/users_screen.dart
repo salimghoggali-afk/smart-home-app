@@ -8,7 +8,6 @@ import '../core/home_repository.dart';
 import '../core/i18n.dart';
 import '../core/user_access.dart';
 import '../core/user_admin.dart';
-import '../ui/room_icons.dart';
 import 'share_qr_sheet.dart';
 
 Widget _section(BuildContext context, String t) {
@@ -31,10 +30,8 @@ String grantSummary(AppUser u, List<Home> homes) {
     if (g.all) {
       parts.add(tr('{home}: whole home', {'home': h.name}));
     } else {
-      final shown = g.apply(h);
-      final rooms = shown.roomCount;
-      parts.add(tr('{home}: {n} floor(s), {r} room(s)',
-          {'home': h.name, 'n': shown.floors.length, 'r': rooms}));
+      final names = g.apply(h).floors.map((f) => f.name).join(', ');
+      parts.add(tr('{home}: {floors}', {'home': h.name, 'floors': names}));
     }
   }
   return parts.isEmpty ? tr('No home given yet') : parts.join(' · ');
@@ -102,7 +99,7 @@ class _UsersScreenState extends State<UsersScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               Text(
-                tr('Only the owner can add users. Choose for each user which homes, floors and rooms they get. Then show them their QR code: they scan it with My Home and type the password you gave them.'),
+                tr('Only the owner can add users. Choose for each user which homes or floors they get. Then show them their QR code: they scan it with My Home and type the password you gave them.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
@@ -326,7 +323,7 @@ class _UserDetailPageState extends State<UserDetailPage> {
                       ),
                   const SizedBox(height: 4),
                   Text(
-                    tr('The user always has the presence simulator and the wall-switch locks, except on floors where they get only some rooms: there both stay hidden.'),
+                    tr('The user always has the presence simulator and the wall-switch locks of their floors.'),
                     style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   _section(context, tr('Account')),
@@ -356,8 +353,7 @@ class _UserDetailPageState extends State<UserDetailPage> {
   }
 }
 
-/// One home in a user's page: given or not, whole or only some floors and
-/// rooms.
+/// One home in a user's page: given or not, whole or only some floors.
 class _HomeGrantCard extends StatelessWidget {
   const _HomeGrantCard({required this.home, required this.grant, required this.onChanged});
 
@@ -377,7 +373,7 @@ class _HomeGrantCard extends StatelessWidget {
           title: Text(home.name, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(g == null
               ? tr('Not given')
-              : (g.all ? tr('Whole home') : tr('Only some floors or rooms'))),
+              : (g.all ? tr('Whole home') : tr('Only some floors'))),
           value: g != null,
           onChanged: (on) => onChanged(on ? const HomeGrant.whole() : const HomeGrant()),
         ),
@@ -387,7 +383,7 @@ class _HomeGrantCard extends StatelessWidget {
             child: SegmentedButton<bool>(
               segments: [
                 ButtonSegment(value: true, label: Text(tr('Whole home'))),
-                ButtonSegment(value: false, label: Text(tr('Some parts'))),
+                ButtonSegment(value: false, label: Text(tr('Some floors'))),
               ],
               selected: {g.all},
               onSelectionChanged: (s) {
@@ -408,29 +404,16 @@ class _HomeGrantCard extends StatelessWidget {
               CheckboxListTile(
                 secondary: const Icon(Icons.layers_outlined),
                 title: Text(f.name, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                subtitle: Text(tr('Whole floor')),
+                subtitle: Text(_countRooms(f.rooms.length)),
                 value: g.floors.contains(f.index),
                 onChanged: (on) => onChanged(g.withFloor(f.index, on == true)),
               ),
-              for (final r in f.rooms)
-                CheckboxListTile(
-                  contentPadding: const EdgeInsets.only(left: 40, right: 16),
-                  secondary: Icon(roomIcon(r.type)),
-                  title: Text(r.name),
-                  subtitle: r.subRooms.isEmpty
-                      ? null
-                      : Text(tr('with {b}', {'b': r.subRooms.map((x) => x.name).join(', ')})),
-                  value: g.hasRoom(f.index, r.index),
-                  onChanged: g.floors.contains(f.index)
-                      ? null
-                      : (on) => onChanged(g.withRoom(f.index, r.index, on == true)),
-                ),
             ],
           if (!g.all)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Text(
-                tr('A whole floor includes the rooms added to it later. Untick it to choose single rooms.'),
+                tr('The user gets each ticked floor with all its rooms and lamps. They can rename their floors, but not the home.'),
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
@@ -439,6 +422,9 @@ class _HomeGrantCard extends StatelessWidget {
     );
   }
 }
+
+String _countRooms(int n) =>
+    n == 1 ? tr('1 room') : tr('{n} rooms', {'n': n});
 
 class _AddUserSheet extends StatefulWidget {
   const _AddUserSheet({required this.admin, required this.ownerUid});
