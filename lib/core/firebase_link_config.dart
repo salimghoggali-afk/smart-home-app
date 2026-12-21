@@ -16,6 +16,7 @@ class FirebaseLinkConfig {
     this.databaseUrl,
     this.storageBucket,
     this.webClientId,
+    this.signInEmail,
   });
 
   final String apiKey;
@@ -27,6 +28,23 @@ class FirebaseLinkConfig {
 
   /// OAuth web client id, used later for Google Sign-In.
   final String? webClientId;
+
+  /// The email of the account to sign in with, when the QR was shown from
+  /// Settings > Users or Profile (v2.2). Only fills in the sign-in screen;
+  /// the password is never in the QR.
+  final String? signInEmail;
+
+  /// The same link, for the account [email] (for a QR to share).
+  FirebaseLinkConfig forEmail(String? email) => FirebaseLinkConfig(
+        apiKey: apiKey,
+        appId: appId,
+        projectId: projectId,
+        messagingSenderId: messagingSenderId,
+        databaseUrl: databaseUrl,
+        storageBucket: storageBucket,
+        webClientId: webClientId,
+        signInEmail: email,
+      );
 
   FirebaseOptions toOptions() => FirebaseOptions(
         apiKey: apiKey,
@@ -46,6 +64,7 @@ class FirebaseLinkConfig {
         if (databaseUrl != null) 'databaseURL': databaseUrl,
         if (storageBucket != null) 'storageBucket': storageBucket,
         if (webClientId != null) 'webClientId': webClientId,
+        if (signInEmail != null) 'email': signInEmail,
       };
 
   String encode() => jsonEncode(toJson());
@@ -106,6 +125,7 @@ class FirebaseLinkConfig {
       databaseUrl: s('databaseURL') ?? s('databaseUrl'),
       storageBucket: s('storageBucket'),
       webClientId: s('webClientId'),
+      signInEmail: s('email'),
     );
     final problems = config.validate();
     if (problems.isNotEmpty) throw FormatException(problems.first);

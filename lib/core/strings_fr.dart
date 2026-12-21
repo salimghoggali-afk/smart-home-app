@@ -1001,4 +1001,101 @@ const frStrings = <String, String>{
       'sous-pièce',
   'sub-rooms':
       'sous-pièces',
+  // v2.2: users made by the owner, QR sharing
+  'Type the password the owner gave you.':
+      'Tapez le mot de passe que le propriétaire vous a donné.',
+  'No account yet? Ask the owner of the home to make one for you and to show you its QR code.':
+      'Pas encore de compte ? Demandez au propriétaire de la maison de vous en créer un et de vous montrer son code QR.',
+  'No access':
+      'Aucun accès',
+  '{home}: whole home':
+      '{home} : maison entière',
+  '{home}: {n} floor(s), {r} room(s)':
+      '{home} : {n} étage(s), {r} pièce(s)',
+  'No home given yet':
+      'Aucune maison donnée pour l’instant',
+  'Only the owner can add users. Choose for each user which homes, floors and rooms they get. Then show them their QR code: they scan it with My Home and type the password you gave them.':
+      'Seul le propriétaire peut ajouter des utilisateurs. Choisissez pour chaque utilisateur les maisons, étages et pièces qu’il reçoit. Montrez-lui ensuite son code QR : il le scanne avec My Home et tape le mot de passe que vous lui avez donné.',
+  'Add a user':
+      'Ajouter un utilisateur',
+  'Users':
+      'Utilisateurs',
+  'No users yet.':
+      'Aucun utilisateur pour l’instant.',
+  'Name of the user':
+      'Nom de l’utilisateur',
+  'Remove {name}\'s access?':
+      'Retirer l’accès de {name} ?',
+  'The user will see no home any more. The account stays in Firebase: you can give access again later, or delete it in the Firebase console (Authentication).':
+      'L’utilisateur ne verra plus aucune maison. Le compte reste dans Firebase : vous pourrez lui redonner l’accès plus tard, ou le supprimer dans la console Firebase (Authentication).',
+  'Remove access':
+      'Retirer l’accès',
+  'User':
+      'Utilisateur',
+  'The user was added. Now choose what they get, then show them their QR code.':
+      'L’utilisateur a été ajouté. Choisissez maintenant ce qu’il reçoit, puis montrez-lui son code QR.',
+  'Add a name':
+      'Ajouter un nom',
+  'Show the QR code':
+      'Afficher le code QR',
+  'Access':
+      'Accès',
+  'This user has no access.':
+      'Cet utilisateur n’a aucun accès.',
+  'Give access again':
+      'Redonner l’accès',
+  'What this user gets':
+      'Ce que reçoit cet utilisateur',
+  'The user always has the presence simulator and the wall-switch locks, except on floors where they get only some rooms: there both stay hidden.':
+      'L’utilisateur a toujours le simulateur de présence et les verrous des interrupteurs, sauf sur les étages où il ne reçoit que certaines pièces : là, les deux restent cachés.',
+  'Send a password reset email':
+      'Envoyer un e-mail de réinitialisation du mot de passe',
+  'Works only if the email address is real.':
+      'Fonctionne seulement si l’adresse e-mail est réelle.',
+  'Not given':
+      'Non donnée',
+  'Whole home':
+      'Maison entière',
+  'Only some floors or rooms':
+      'Seulement certains étages ou pièces',
+  'Some parts':
+      'Certaines parties',
+  'Whole floor':
+      'Étage entier',
+  'with {b}':
+      'avec {b}',
+  'A whole floor includes the rooms added to it later. Untick it to choose single rooms.':
+      'Un étage entier comprend les pièces qui y seront ajoutées plus tard. Décochez-le pour choisir des pièces une par une.',
+  'This email already has an account. Type that account\'s password to add it, or use another email.':
+      'Cet e-mail a déjà un compte. Tapez le mot de passe de ce compte pour l’ajouter, ou utilisez un autre e-mail.',
+  'This is the owner\'s own account.':
+      'C’est le compte du propriétaire lui-même.',
+  'First password':
+      'Premier mot de passe',
+  'Make a password':
+      'Créer un mot de passe',
+  'Give this password to the user. They can change it later in Settings > Profile.':
+      'Donnez ce mot de passe à l’utilisateur. Il pourra le changer plus tard dans Réglages > Profil.',
+  'Add the user':
+      'Ajouter l’utilisateur',
+  'Tap a name to change it. Your names are only for you: the owner and the other users keep theirs.':
+      'Touchez un nom pour le changer. Vos noms ne sont que pour vous : le propriétaire et les autres utilisateurs gardent les leurs.',
+  'QR code':
+      'Code QR',
+  '1. Install My Home on the other phone and open it.':
+      '1. Installez My Home sur l’autre téléphone et ouvrez-le.',
+  '2. Tap "Scan QR code" and scan this code.':
+      '2. Touchez « Scanner le QR code » et scannez ce code.',
+  '3. The email is filled in. Type the password.':
+      '3. L’e-mail est déjà rempli. Tapez le mot de passe.',
+  'The password is not in the QR code. Tell it to the person yourself.':
+      'Le mot de passe n’est pas dans le code QR. Donnez-le vous-même à la personne.',
+  'The owner has not given you a home yet.':
+      'Le propriétaire ne vous a pas encore donné de maison.',
+  'Enter the owner\'s password ({email}) to open Users.':
+      'Entrez le mot de passe du propriétaire ({email}) pour ouvrir Utilisateurs.',
+  'Show my QR code':
+      'Afficher mon code QR',
+  'To use your account on another phone':
+      'Pour utiliser votre compte sur un autre téléphone',
 };

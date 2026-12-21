@@ -18,17 +18,21 @@ import 'link_start_screen.dart';
 import 'settings_screen.dart';
 import 'names_screen.dart';
 import 'unlock_sheet.dart';
+import 'users_screen.dart';
+import '../core/user_admin.dart';
 import '../core/i18n.dart';
 
-enum _Page { home, configuration, boards, profile, names, display, visibility, wifi }
+enum _Page { home, configuration, boards, profile, names, display, visibility, wifi, users }
 
-/// The signed-in app. Side menu:
-///   Home
-///   Operator (daily operator code): Configuration, Boards, Unlink the home
+/// The signed-in app. Side menu of the owner:
 ///   Home, with the list of homes when there are several
-///   Settings: Profile, Display, Shown on this phone, Board Wi-Fi
-///   (all but Display need the user's own password)
+///   Operator (daily operator code): Configuration, Boards, Unlink the home
+///   Settings: Profile, Names, Display, Shown on this phone, Board Wi-Fi
+///   (all but Display need the user's own password), Users (the owner's
+///   password every time)
 ///   Sign out
+/// A user made by the owner (v2.2) has no Operator and no Users, and sees
+/// only what the owner gave them (see HomeRepository.userScope).
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -51,8 +55,11 @@ class _HomeShellState extends State<HomeShell> {
   final _repo = HomeRepository();
   final _boards = BoardMonitor(BoardRepository());
   final _lock = AdminLock();
-  late Future<AccessLevel> _access = widget.auth.accessLevel();
+  final _admin = UserAdmin();
+  late Future<AccessLevel> _access = _loadAccess();
   _Page _page = _Page.home;
+  // Users opens only right after the owner typed the password.
+  bool _usersOpen = false;
   bool _drawerOpen = false;
   StreamSubscription<List<Home>>? _homesSub;
   List<Home> _homes = const [];
@@ -61,10 +68,21 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     VisibilitySettings.instance.load(widget.config.projectId);
-    // The homes of the project, for the home list in the menu.
-    _homesSub = _repo.watchHomes().listen((h) {
-      if (mounted) setState(() => _homes = h);
-    }, onError: (_) {});
+  }
+
+  /// Finds out who is signed in. A user sees only what the owner gave them,
+  /// so the home list starts once that is known.
+  Future<AccessLevel> _loadAccess() async {
+    final level = await widget.auth.accessLevel();
+    _repo.userScope = level == AccessLevel.member ? widget.user.uid : null;
+    await _homesSub?.cancel();
+    if (level != AccessLevel.none) {
+      // The homes, for the home list in the menu.
+      _homesSub = _repo.watchHomes().listen((h) {
+        if (mounted) setState(() => _homes = h);
+      }, onError: (_) {});
+    }
+    return level;
   }
 
   @override
@@ -77,12 +95,19 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _openHome(int index) async {
     Navigator.of(context).pop(); // close the drawer
     await VisibilitySettings.instance.selectHome(index);
-    if (mounted) setState(() => _page = _Page.home);
+    if (mounted) {
+      setState(() {
+        _page = _Page.home;
+        _usersOpen = false;
+      });
+    }
   }
 
   Future<bool> _operator() => askOperatorCode(context, _lock);
   Future<bool> _settings() =>
       askOwnPassword(context, _lock, widget.user.email ?? '');
+  Future<bool> _ownerPassword() =>
+      askOwnPassword(context, _lock, widget.user.email ?? '', users: true);
 
   Future<void> _open(_Page p) async {
     Navigator.of(context).pop(); // close the drawer
@@ -92,8 +117,14 @@ class _HomeShellState extends State<HomeShell> {
       _Page.profile || _Page.names || _Page.visibility || _Page.wifi =>
         await _settings(),
       _Page.display => true, // Display stays open without a password.
+      _Page.users => await _ownerPassword(),
     };
-    if (ok && mounted) setState(() => _page = p);
+    if (ok && mounted) {
+      setState(() {
+        _page = p;
+        _usersOpen = p == _Page.users;
+      });
+    }
   }
 
   Future<void> _unlinkProtected() async {
@@ -156,7 +187,7 @@ class _HomeShellState extends State<HomeShell> {
         if (level == AccessLevel.none) {
           return _NoAccess(
             email: widget.user.email ?? '',
-            onRetry: () => setState(() => _access = widget.auth.accessLevel()),
+            onRetry: () => setState(() => _access = _loadAccess()),
             onSignOut: widget.auth.signOut,
           );
         }
@@ -174,6 +205,10 @@ class _HomeShellState extends State<HomeShell> {
             !_lock.settingsUnlocked) {
           page = _Page.home;
         }
+        if ((page == _Page.users && (!_usersOpen || !isOwner)) ||
+            (!isOwner && (page == _Page.configuration || page == _Page.boards))) {
+          page = _Page.home;
+        }
         final title = switch (page) {
           _Page.home => '',
           _Page.configuration => tr('Configuration'),
@@ -183,6 +218,7 @@ class _HomeShellState extends State<HomeShell> {
           _Page.display => tr('Display'),
           _Page.visibility => tr('Shown on this phone'),
           _Page.wifi => tr('Board Wi-Fi'),
+          _Page.users => tr('Users'),
         };
         final dark = Theme.of(context).brightness == Brightness.dark;
         // The phone's back button returns to the home page from any menu
@@ -191,7 +227,12 @@ class _HomeShellState extends State<HomeShell> {
         return PopScope(
           canPop: page == _Page.home || _drawerOpen,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && mounted) setState(() => _page = _Page.home);
+            if (!didPop && mounted) {
+              setState(() {
+                _page = _Page.home;
+                _usersOpen = false;
+              });
+            }
           },
           child: Scaffold(
           backgroundColor: page == _Page.home
@@ -229,6 +270,12 @@ class _HomeShellState extends State<HomeShell> {
             _Page.display => const DisplayScreen(),
             _Page.visibility => VisibilityScreen(repo: _repo),
             _Page.wifi => BoardWifiScreen(boards: _boards.repo, homes: _repo),
+            _Page.users => UsersScreen(
+              admin: _admin,
+              repo: _repo,
+              ownerUid: widget.user.uid,
+              config: widget.config,
+            ),
           },
           ),
         );
@@ -336,7 +383,7 @@ class _HomeShellState extends State<HomeShell> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            isOwner ? tr('Owner') : tr('Member'),
+                            isOwner ? tr('Owner') : tr('User'),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onPrimaryContainer,
                             ),
@@ -370,6 +417,7 @@ class _HomeShellState extends State<HomeShell> {
                   indent: 16,
                   onTap: () => _openHome(h.index),
                 ),
+            if (isOwner)
             group(
               icon: Icons.engineering_outlined,
               label: tr('Operator'),
@@ -407,7 +455,8 @@ class _HomeShellState extends State<HomeShell> {
                   page == _Page.names ||
                   page == _Page.display ||
                   page == _Page.visibility ||
-                  page == _Page.wifi,
+                  page == _Page.wifi ||
+                  page == _Page.users,
               children: [
                 item(
                   icon: Icons.person_outline_rounded,
@@ -444,6 +493,14 @@ class _HomeShellState extends State<HomeShell> {
                   indent: 16,
                   onTap: () => _open(_Page.wifi),
                 ),
+                if (isOwner)
+                  item(
+                    icon: Icons.manage_accounts_outlined,
+                    label: tr('Users'),
+                    selected: page == _Page.users,
+                    indent: 16,
+                    onTap: () => _open(_Page.users),
+                  ),
               ],
             ),
             const Padding(

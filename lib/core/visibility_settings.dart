@@ -125,23 +125,5 @@ class VisibilitySettings extends ChangeNotifier {
   }
 
   /// A floor with only the shown rooms, and only their lamps.
-  Floor _limit(Floor f) {
-    final rooms = [for (final r in f.rooms) if (showsRoom(r.id)) r];
-    final used = {
-      for (final r in rooms) ...[
-        ...r.lampPositions,
-        for (final s in r.subRooms) ...s.lampPositions,
-      ],
-    };
-    return Floor(
-      id: f.id,
-      name: f.name,
-      index: f.index,
-      order: f.order,
-      simulatorState: f.simulatorState,
-      partlyShown: rooms.length < f.rooms.length,
-      rooms: rooms,
-      lamps: [for (final l in f.lamps) if (used.contains(l.position)) l],
-    );
-  }
+  Floor _limit(Floor f) => f.onlyRooms((r) => showsRoom(r.id));
 }

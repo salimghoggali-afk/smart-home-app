@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:firebase_database/firebase_database.dart';
 import '../core/i18n.dart';
+import 'user_access.dart';
 
 /// Room types offered in the configuration.
 const roomTypes = <String>[
@@ -144,6 +147,28 @@ class Floor {
     return null;
   }
 
+  /// The floor with only the rooms that [keep] accepts, and only their
+  /// lamps. Marked [partlyShown] when a room was left out.
+  Floor onlyRooms(bool Function(Room) keep) {
+    final kept = [for (final r in rooms) if (keep(r)) r];
+    final used = {
+      for (final r in kept) ...[
+        ...r.lampPositions,
+        for (final s in r.subRooms) ...s.lampPositions,
+      ],
+    };
+    return Floor(
+      id: id,
+      name: name,
+      index: index,
+      order: order,
+      simulatorState: simulatorState,
+      partlyShown: partlyShown || kept.length < rooms.length,
+      rooms: kept,
+      lamps: [for (final l in lamps) if (used.contains(l.position)) l],
+    );
+  }
+
   /// Lamps that no room refers to.
   List<Lamp> get freeLamps {
     final used = <int>{
@@ -213,9 +238,96 @@ class HomeRepository {
       ? _floor(h, f).child('rooms/${r.index}/rooms/${r.subIndex}')
       : _floor(h, f).child('rooms/${r.index}');
 
-  /// All homes that are not removed, live.
-  Stream<List<Home>> watchHomes() =>
-      _homes.onValue.map((e) => parseHomes(e.snapshot.value));
+  /// The uid of a user made by the owner (v2.2). When set, the app sees
+  /// only the homes, floors and rooms the owner gave this user
+  /// (`access/{uid}`), with the user's own names (`users/{uid}/labels`), and
+  /// renaming saves the user's own names. Null for the owner.
+  String? userScope;
+
+  /// All homes that are not removed, live (for a user: only theirs).
+  Stream<List<Home>> watchHomes() {
+    final uid = userScope;
+    if (uid != null) return _watchScoped(uid);
+    return _homes.onValue.map((e) => parseHomes(e.snapshot.value));
+  }
+
+  /// A user's homes: each given home is read on its own, because the rules
+  /// do not let a user read the whole `homes` list.
+  Stream<List<Home>> _watchScoped(String uid) {
+    late final StreamController<List<Home>> out;
+    StreamSubscription<DatabaseEvent>? accessSub, labelsSub;
+    final homeSubs = <int, StreamSubscription<DatabaseEvent>>{};
+    final raw = <int, Object?>{};
+    var grants = <int, HomeGrant>{};
+    var labels = Labels.empty;
+    var gotAccess = false, gotLabels = false;
+
+    void emit() {
+      if (!gotAccess || !gotLabels || out.isClosed) return;
+      // Wait until every given home answered once.
+      if (grants.keys.any((h) => !raw.containsKey(h))) return;
+      final homes = <Home>[];
+      for (final h in grants.keys.toList()..sort()) {
+        final m = raw[h];
+        if (m is! Map || _archived(m)) continue;
+        homes.add(labels.apply(grants[h]!.apply(parseHome(h, m))));
+      }
+      out.add(homes);
+    }
+
+    void onAccess(Object? value) {
+      grants = AppUser.parseGrants(value);
+      gotAccess = true;
+      for (final h in homeSubs.keys.toList()) {
+        if (!grants.containsKey(h)) {
+          homeSubs.remove(h)?.cancel();
+          raw.remove(h);
+        }
+      }
+      for (final h in grants.keys) {
+        homeSubs[h] ??= _home(h).onValue.listen(
+          (e) {
+            raw[h] = e.snapshot.value;
+            emit();
+          },
+          onError: (_) {
+            raw[h] = null;
+            emit();
+          },
+        );
+      }
+      emit();
+    }
+
+    out = StreamController<List<Home>>(
+      onListen: () {
+        accessSub = _db.ref('access/$uid').onValue.listen(
+            (e) => onAccess(e.snapshot.value),
+            onError: out.addError);
+        labelsSub = _db.ref('users/$uid/labels').onValue.listen((e) {
+          labels = Labels.parse(e.snapshot.value);
+          gotLabels = true;
+          emit();
+        }, onError: (_) {
+          gotLabels = true;
+          emit();
+        });
+      },
+      onCancel: () async {
+        await accessSub?.cancel();
+        await labelsSub?.cancel();
+        for (final s in homeSubs.values) {
+          await s.cancel();
+        }
+        homeSubs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  /// Saves a user's own name for something (see [Labels]).
+  Future<void> _label(String key, String name) =>
+      _db.ref('users/$userScope/labels/$key').set(name.trim());
 
   /// The next free number in a list.
   Future<int> _next(DatabaseReference list) async {
@@ -243,8 +355,9 @@ class HomeRepository {
     return h;
   }
 
-  Future<void> renameHome(int h, String name) =>
-      _home(h).child('name').set(name.trim());
+  Future<void> renameHome(int h, String name) => userScope != null
+      ? _label(Labels.homeKey(h), name)
+      : _home(h).child('name').set(name.trim());
 
   Future<void> archiveHome(int h) => _home(h).child('archived').set(true);
 
@@ -254,8 +367,9 @@ class HomeRepository {
     await list.child('$f').set({'name': name.trim()});
   }
 
-  Future<void> renameFloor(int h, int f, String name) =>
-      _floor(h, f).child('name').set(name.trim());
+  Future<void> renameFloor(int h, int f, String name) => userScope != null
+      ? _label(Labels.floorKey(h, f), name)
+      : _floor(h, f).child('name').set(name.trim());
 
   Future<void> archiveFloor(int h, Floor floor) async {
     await _turnOff(h, floor.index, floor.lamps);
@@ -271,7 +385,9 @@ class HomeRepository {
   }
 
   Future<void> updateRoom(int h, int f, Room r, String name, String type) =>
-      _room(h, f, r).update({'name': name.trim(), 'type': type});
+      userScope != null
+          ? _label(Labels.roomKey(h, f, r), name)
+          : _room(h, f, r).update({'name': name.trim(), 'type': type});
 
   /// Removes a room: its lamps are turned off and marked removed too.
   Future<void> archiveRoom(int h, Floor floor, Room r) async {
@@ -334,8 +450,9 @@ class HomeRepository {
   Future<void> assignLamp(int h, int f, Room r, Lamp lamp) =>
       _setRoomLamps(h, f, r, [...r.lampPositions, lamp.position]);
 
-  Future<void> renameLamp(int h, int f, Lamp lamp, String name) =>
-      _lamp(h, f, lamp.index).child('name').set(name.trim());
+  Future<void> renameLamp(int h, int f, Lamp lamp, String name) => userScope != null
+      ? _label(Labels.lampKey(h, f, lamp.index), name)
+      : _lamp(h, f, lamp.index).child('name').set(name.trim());
 
   /// Turns the lamp off, takes it out of every room and marks it removed.
   Future<void> archiveLamp(int h, Floor floor, Lamp lamp) async {

@@ -304,6 +304,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                 row(tr('Database'), c.databaseUrl),
                 row(tr('Storage'), c.storageBucket),
                 row(tr('Google sign-in'), c.webClientId == null ? null : tr('Ready')),
+                if (c.signInEmail != null) row(tr('Account'), c.signInEmail),
               ]),
             ),
           ),

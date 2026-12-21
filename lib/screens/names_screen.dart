@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 /// Settings > Names: rename the home, its floors, rooms and lamps, without
 /// the operator code. Nothing can be added or removed here (that stays in
 /// Operator > Configuration). Shows the homes and rooms this phone shows.
+/// A user made by the owner (v2.2) saves their own names instead.
 class NamesScreen extends StatelessWidget {
   const NamesScreen({super.key, required this.repo, required this.isOwner});
 
@@ -43,14 +44,16 @@ class NamesScreen extends StatelessWidget {
                 child: Text(
                   isOwner
                       ? tr('Tap a name to change it. To add or remove floors, rooms or lamps, use Operator > Configuration.')
-                      : tr('Only the owner\'s account can change names. Sign in with the owner account on this phone to rename.'),
+                      : tr('Tap a name to change it. Your names are only for you: the owner and the other users keep theirs.'),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
               for (final h in homes)
-                _HomeNames(repo: repo, home: h, enabled: isOwner),
+                // The owner renames for everyone; a user's names are their
+                // own (HomeRepository.userScope).
+                _HomeNames(repo: repo, home: h, enabled: true),
             ],
           );
         },

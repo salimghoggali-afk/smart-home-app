@@ -204,7 +204,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
             title: tr('No home yet'),
             body: widget.isOwner
                 ? tr('Open Operator > Configuration to create the home, its floors, rooms and lamps.')
-                : tr('The owner has not created the home yet.'),
+                : tr('The owner has not given you a home yet.'),
             action: widget.isOwner
                 ? FilledButton.icon(
                     onPressed: widget.onConfigure,
