@@ -88,6 +88,25 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
   bool get _isAdd => widget.mode == BoardSetupMode.add;
   bool get _isMove => widget.mode == BoardSetupMode.move;
 
+  /// A user made by the owner changes the Wi-Fi of the boards of their own
+  /// floors only (v2.3).
+  bool get _restricted =>
+      widget.mode == BoardSetupMode.wifi && widget.homes.userScope != null;
+
+  /// For [_restricted]: the ids of the boards on the user's floors.
+  Set<String>? _allowed;
+
+  bool _onMyFloors(Board? b) =>
+      b != null &&
+      _homeList.any((h) => h.index == b.home && h.floors.any((f) => f.index == b.floor));
+
+  bool _listed(BleBoard b) {
+    if (!_restricted) return true;
+    final id = b.boardId;
+    // Older names carry no id: checked after connecting.
+    return id == null || (_allowed?.contains(id) ?? false);
+  }
+
   String get _title => switch (widget.mode) {
         BoardSetupMode.add => tr('Add a board'),
         BoardSetupMode.move => tr('Move the board'),
@@ -109,6 +128,22 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         }
       });
     }).catchError((_) {});
+    if (_restricted) {
+      Future.wait([widget.homes.watchHomes().first, widget.boards.watchBoards().first]).then((r) {
+        final homes = r[0] as List<Home>;
+        final boards = r[1] as List<Board>;
+        if (!mounted) return;
+        setState(() {
+          _homeList = homes;
+          _allowed = {
+            for (final b in boards)
+              if (homes.any((h) => h.index == b.home && h.floors.any((f) => f.index == b.floor))) b.id,
+          };
+        });
+      }).catchError((_) {
+        if (mounted) setState(() => _allowed = {});
+      });
+    }
     _search();
   }
 
@@ -253,6 +288,12 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         }
         setState(() => _step = _Step.place);
       case BoardSetupMode.wifi:
+        if (_restricted && !_onMyFloors(_before)) {
+          await _ble.disconnect();
+          _fail(tr('This board is not on one of your floors. You can change the Wi-Fi of your floors\' boards only.'),
+              retry: _Step.search);
+          return;
+        }
         if (!_provisioned) {
           await _ble.disconnect();
           _fail(tr('This board is not set up yet. The installer adds it in Operator > Boards > Add a board.'), retry: _Step.search);
@@ -544,13 +585,19 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(_searchProblem!, style: TextStyle(color: scheme.error)),
         ),
-      if (!_scanning && _found.isEmpty && _searchProblem == null)
+      if (!_scanning && !_found.any(_listed) && _searchProblem == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Text(tr('No board found. Check that it is powered and in setup mode, then search again.'),
               textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
         ),
-      for (final b in _found)
+      if (_restricted)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(tr('Only the boards of your floors are listed.'),
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+        ),
+      for (final b in _found.where(_listed))
         Card(
           child: ListTile(
             leading: const Icon(Icons.developer_board_rounded),

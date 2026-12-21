@@ -7,7 +7,8 @@ import '../ui/app_logo.dart';
 import '../core/i18n.dart';
 
 /// Email and password sign-in. When the home has no owner yet, it offers to
-/// create the owner account instead.
+/// create the owner account instead. Once there is an owner, only the owner
+/// makes accounts (Settings > Users), so nobody else can sign up here.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
     super.key,
@@ -38,6 +39,8 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void initState() {
     super.initState();
+    // A QR shown from Settings > Users carries the user's email.
+    _email.text = widget.config.signInEmail ?? '';
     _loadOwner();
   }
 
@@ -115,7 +118,9 @@ class _SignInScreenState extends State<SignInScreen> {
         ? (firstOwner
             ? tr('You are the first person here. This account will own the home.')
             : tr('The owner must give you access before you can use the home.'))
-        : tr('Welcome back to {projectId}.', {'projectId': widget.config.projectId});
+        : (widget.config.signInEmail != null
+            ? tr('Type the password the owner gave you.')
+            : tr('Welcome back to {projectId}.', {'projectId': widget.config.projectId}));
 
     return Scaffold(
       appBar: AppBar(
@@ -215,14 +220,13 @@ class _SignInScreenState extends State<SignInScreen> {
                           onPressed: _forgot,
                           child: Text(tr('Forgot password?'))),
                     if (!firstOwner)
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _register = !_register;
-                          _error = null;
-                        }),
-                        child: Text(_register
-                            ? tr('I already have an account')
-                            : tr('New here? Create an account')),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          tr('No account yet? Ask the owner of the home to make one for you and to show you its QR code.'),
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ),
                   ],
                 ),

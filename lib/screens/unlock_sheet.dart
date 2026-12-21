@@ -34,16 +34,21 @@ Future<bool> askOperatorCode(
 
 /// Shows a box asking for the signed-in user's own password. Returns true
 /// when unlocked.
+///
+/// With [users] (Settings > Users, v2.2) the password is asked every time,
+/// even when Settings is already open.
 Future<bool> askOwnPassword(
-    BuildContext context, AdminLock lock, String email) async {
-  if (lock.settingsUnlocked) return true;
+    BuildContext context, AdminLock lock, String email, {bool users = false}) async {
+  if (!users && lock.settingsUnlocked) return true;
   return await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _UnlockBox(
-          icon: Icons.lock_person_outlined,
+          icon: users ? Icons.manage_accounts_outlined : Icons.lock_person_outlined,
           title: tr('Confirm it is you'),
-          subtitle: tr('Enter the password of {email} to open Settings.', {'email': email}),
+          subtitle: users
+              ? tr('Enter the owner\'s password ({email}) to open Users.', {'email': email})
+              : tr('Enter the password of {email} to open Settings.', {'email': email}),
           fieldLabel: tr('Your password'),
           check: lock.unlockSettings,
           wrongMessage: () => tr('The password is wrong.'),

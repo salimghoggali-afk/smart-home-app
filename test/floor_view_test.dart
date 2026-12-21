@@ -20,7 +20,11 @@ class _FakeRepo extends HomeRepository {
       sent.add('level ${lamp.name} $level');
 
   @override
-  Future<void> setSimulator(int h, bool on) async => sent.add('simulator $on');
+  Future<void> setSimulator(int h, Iterable<int> floors, bool on) async =>
+      sent.add('simulator ${floors.join(',')} $on');
+
+  @override
+  Future<void> setFloorSimulator(int h, int f, bool on) async => sent.add('floor sim $f $on');
 
   @override
   Future<void> setLocked(int h, int f, Lamp lamp, bool locked) async =>
@@ -41,11 +45,11 @@ int get _now => DateTime.now().millisecondsSinceEpoch;
 final _raw = [
   {
     'name': 'Villa',
-    'simulatorOrder': true,
-    'simulatorState': false,
     'floors': [
       {
         'name': 'Ground floor',
+        'simulatorOrder': true,
+        'simulatorState': false,
         'lamps': [
           {'name': 'Ceiling', 'order': 60, 'state': 60, 'lockstate': true, 'mode': 'dimmer'},
           {'name': 'Bedside lamp with a long name', 'order': 0, 'state': 0, 'mode': 'switch'},
@@ -144,7 +148,7 @@ void main() {
     // A long press sends the order.
     await t.longPress(find.text('Presence simulator'));
     await t.pump();
-    expect(repo.sent.last, 'simulator true');
+    expect(repo.sent.last, 'simulator 0,1 true'); // each floor its own order
     expect(find.text('Starting...'), findsOneWidget);
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
   });
@@ -170,14 +174,13 @@ void main() {
     expect(find.textContaining('The board of this floor is'), findsNothing);
   });
 
-  testWidgets('simulator: one order, a state per floor, partly on', (t) async {
+  testWidgets('simulator: an order and a state per floor; master stops all', (t) async {
     final raw = [
       {
         'name': 'Villa',
-        'simulatorOrder': true,
         'floors': [
-          {'name': 'Ground floor', 'simulatorState': true},
-          {'name': 'First floor', 'simulatorState': false},
+          {'name': 'Ground floor', 'simulatorOrder': true, 'simulatorState': true},
+          {'name': 'First floor', 'simulatorOrder': true, 'simulatorState': false},
         ],
       },
     ];
@@ -188,9 +191,47 @@ void main() {
     // Waiting for the first floor: after 6 s it says not every floor answered.
     expect(find.text('Not every floor answered.'), findsOneWidget);
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+    // The ground floor tab shows it runs, the first floor tab that it waits.
+    expect(find.byTooltip('Presence simulator on'), findsOneWidget);
+    expect(find.byTooltip('Presence simulator: waiting for the board'), findsOneWidget);
     await t.longPress(find.text('Presence simulator'));
     await t.pump();
-    expect(repo.sent.last, 'simulator true'); // sends the order again
+    expect(repo.sent.last, 'simulator 0,1 false'); // one floor on: stop all
+  });
+
+  testWidgets('long press on a floor tab switches that floor only', (t) async {
+    final raw = [
+      {
+        'name': 'Villa',
+        'floors': [
+          {'name': 'Ground floor', 'simulatorOrder': 'none', 'simulatorState': false},
+          {'name': 'First floor', 'simulatorOrder': 'none', 'simulatorState': true},
+        ],
+      },
+    ];
+    final repo = await _pump(t, Brightness.light, raw: raw);
+    expect(find.byKey(const ValueKey('simtab1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('simtab0')), findsNothing);
+    await t.longPress(find.text('Ground floor'));
+    await t.pump();
+    expect(repo.sent.last, 'floor sim 0 true');
+    expect(find.text('Starting the presence simulator on Ground floor...'), findsOneWidget);
+    await t.longPress(find.text('First floor'));
+    await t.pump();
+    expect(repo.sent.last, 'floor sim 1 false');
+  });
+
+  testWidgets('a partly shown floor: no simulator changes', (t) async {
+    final repo = await _pump(t, Brightness.light);
+    await VisibilitySettings.instance.setMode(0, HomeShow.chosen);
+    await VisibilitySettings.instance.setRooms({'0/0/0'});
+    await t.pumpAndSettle();
+    // Only part of the ground floor is shown: no master button.
+    expect(find.text('Presence simulator'), findsNothing);
+    await t.longPress(find.text('Ground floor'));
+    await t.pump();
+    expect(repo.sent.where((x) => x.contains('sim')), isEmpty);
+    expect(find.textContaining('only partly shown'), findsOneWidget);
   });
 
   testWidgets('simulator shows "Partly on" when floors differ without a pending order',
@@ -198,7 +239,6 @@ void main() {
     final raw = [
       {
         'name': 'Villa',
-        'simulatorOrder': 'none',
         'floors': [
           {'name': 'Ground floor', 'simulatorState': true},
           {'name': 'First floor', 'simulatorState': false},
@@ -208,6 +248,6 @@ void main() {
     ];
     await _pump(t, Brightness.dark, raw: raw);
     expect(find.text('Partly on, 2 of 3 floors'), findsOneWidget);
-    expect(find.text('Hold to send again'), findsOneWidget);
+    expect(find.text('Hold to stop every floor'), findsOneWidget);
   });
 }

@@ -204,7 +204,7 @@ class _FloorHomeViewState extends State<FloorHomeView> {
             title: tr('No home yet'),
             body: widget.isOwner
                 ? tr('Open Operator > Configuration to create the home, its floors, rooms and lamps.')
-                : tr('The owner has not created the home yet.'),
+                : tr('The owner has not given you a home yet.'),
             action: widget.isOwner
                 ? FilledButton.icon(
                     onPressed: widget.onConfigure,
@@ -340,6 +340,27 @@ class _FloorPage extends StatelessWidget {
   final HomeRepository repo;
   final BoardMonitor boards;
 
+  /// Long press on a floor tab: starts or stops the presence simulator of
+  /// that floor only (v2.3).
+  void _holdFloor(BuildContext context, Floor f) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (f.partlyShown) {
+      messenger.showSnackBar(SnackBar(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(tr('This floor is only partly shown on this phone, so its presence simulator cannot be changed here.'))));
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    final start = !(f.simulatorPending ?? f.simulatorOn);
+    messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(start
+            ? tr('Starting the presence simulator on {floor}...', {'floor': f.name})
+            : tr('Stopping the presence simulator on {floor}...', {'floor': f.name}))));
+    _send(context, () => repo.setFloorSimulator(home.index, f.index, start));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = FloorPalette.of(context);
@@ -395,14 +416,14 @@ class _FloorPage extends StatelessWidget {
             label: locked == 0 ? tr('No switch locked') : tr('{locked} locked', {'locked': locked}),
           ),
         ]),
-        // Like the lock buttons: hidden while the open floor is only partly
-        // shown on this phone.
-        if (floor == null || !floor.partlyShown) ...[
+        // Hidden when every floor is only partly shown on this phone (like
+        // the lock buttons); otherwise it acts on the fully shown floors.
+        if (sim.floors.isNotEmpty) ...[
           const SizedBox(height: 12),
           SimulatorCard(
             key: ValueKey('sim${home.index}'),
             sim: sim,
-            onSet: (v) => _send(context, () => repo.setSimulator(home.index, v)),
+            onSet: (v) => _send(context, () => repo.setSimulator(home.index, sim.floors, v)),
           ),
         ],
         const SizedBox(height: 18),
@@ -415,6 +436,7 @@ class _FloorPage extends StatelessWidget {
             selected: floorIndex,
             onSelect: onFloor,
             status: (f) => boards.floorStatus(home.index, f.index),
+            onHold: (f) => _holdFloor(context, f),
           ),
           const SizedBox(height: 16),
           if (offline) ...[
@@ -444,21 +466,26 @@ class _FloorPage extends StatelessWidget {
 }
 
 /// What the floors' boards say about the presence simulator of a home
-/// (APP_SPEC v1.1: one order per home, one state per floor).
+/// (v2.3: one order and one state per floor).
 class SimulatorSummary {
   const SimulatorSummary({
-    required this.order,
     required this.on,
     required this.total,
+    this.floors = const [],
+    this.pending,
     this.offline = const [],
   });
-
-  /// homes/{h}/simulatorOrder as written by the app.
-  final Object? order;
 
   /// Floors counted (connected boards) and how many of them say on.
   final int on;
   final int total;
+
+  /// The floors the master button sends to: every floor fully shown on
+  /// this phone (a partly shown floor is left out, like its locks).
+  final List<int> floors;
+
+  /// The order last sent and not answered yet by every floor, if any.
+  final bool? pending;
 
   /// Names of the floors whose board is not connected.
   final List<String> offline;
@@ -466,56 +493,39 @@ class SimulatorSummary {
   bool get allOn => total > 0 && on == total;
   bool get partial => on > 0 && on < total;
 
-  /// The value the app last asked for, while the boards do not all agree.
-  bool? get pending {
-    final o = order;
-    if (o is! bool || total == 0) return null;
-    if (partial || o != allOn) return o;
-    return null;
-  }
-
   static SimulatorSummary of(Home home, BoardMonitor boards) {
-    final withBoard = [
-      for (final f in home.floors)
-        if (boards.floorStatus(home.index, f.index) != null) f,
-    ];
-    if (withBoard.isNotEmpty) {
-      final counted = <Floor>[];
-      final offline = <String>[];
-      for (final f in withBoard) {
-        if (boards.floorStatus(home.index, f.index)!.online) {
-          counted.add(f);
-        } else {
-          offline.add(f.name);
-        }
+    final targets = [for (final f in home.floors) if (!f.partlyShown) f];
+    final hasBoards = targets.any((f) => boards.floorStatus(home.index, f.index) != null);
+    final counted = <Floor>[];
+    final offline = <String>[];
+    for (final f in targets) {
+      final st = boards.floorStatus(home.index, f.index);
+      if (hasBoards) {
+        if (st == null) continue;
+        st.online ? counted.add(f) : offline.add(f.name);
+      } else {
+        // No board records yet: count what the boards wrote.
+        counted.add(f);
       }
-      return SimulatorSummary(
-        order: home.simulatorOrder,
-        on: counted.where((f) => f.simulatorState == true).length,
-        total: counted.length,
-        offline: offline,
-      );
     }
-    // No board records yet: use what boards wrote, per floor if any.
-    final answered = [for (final f in home.floors) if (f.simulatorState != null) f];
-    if (answered.isNotEmpty) {
-      return SimulatorSummary(
-        order: home.simulatorOrder,
-        on: answered.where((f) => f.simulatorState == true).length,
-        total: answered.length,
-      );
+    bool? pending;
+    for (final f in counted) {
+      pending ??= f.simulatorPending;
     }
     return SimulatorSummary(
-      order: home.simulatorOrder,
-      on: home.simulatorState ? 1 : 0,
-      total: 1,
+      on: counted.where((f) => f.simulatorOn).length,
+      total: counted.length,
+      floors: [for (final f in targets) f.index],
+      pending: pending,
+      offline: offline,
     );
   }
 }
 
-/// The presence simulator of the home: one button. It shows only what the
-/// boards answer (each floor's `simulatorState`); a long press writes the
-/// home's `simulatorOrder`.
+/// The master presence simulator button of the home. It shows only what
+/// the boards answer (each floor's `simulatorState`). A long press stops
+/// every floor when any floor runs it, otherwise starts every floor, each in
+/// its own `simulatorOrder` (v2.3). One floor alone: long press on its tab.
 class SimulatorCard extends StatefulWidget {
   const SimulatorCard({super.key, required this.sim, required this.onSet});
   final SimulatorSummary sim;
@@ -544,7 +554,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
     if (!waiting) {
       _timer?.cancel();
       _late = false;
-    } else if (old.sim.pending == null || old.sim.order != widget.sim.order) {
+    } else if (old.sim.pending != widget.sim.pending) {
       _startWait();
     }
   }
@@ -571,9 +581,8 @@ class _SimulatorCardState extends State<SimulatorCard> {
     final on = sim.allOn;
     final part = sim.partial;
     final pending = sim.pending;
-    // A long press on a partly-on home sends the last order again to every
-    // floor; otherwise it switches.
-    final target = part ? (sim.order is bool ? sim.order as bool : true) : !on;
+    // Any floor on: stop them all. None on: start them all.
+    final target = sim.on == 0;
     final String status;
     if (pending != null && _late) {
       status = part ? tr('Not every floor answered.') : tr('The board did not answer.');
@@ -586,7 +595,7 @@ class _SimulatorCardState extends State<SimulatorCard> {
     } else {
       status = on ? tr('On') : tr('Off');
     }
-    final hint = part ? tr('Hold to send again') : (on ? tr('Hold to stop') : tr('Hold to start'));
+    final hint = sim.on > 0 ? tr('Hold to stop every floor') : tr('Hold to start every floor');
     return Material(
       color: on || part ? p.tileOn : p.tileOff,
       borderRadius: BorderRadius.circular(20),
@@ -598,11 +607,9 @@ class _SimulatorCardState extends State<SimulatorCard> {
           ..showSnackBar(SnackBar(
               duration: const Duration(seconds: 2),
               backgroundColor: error,
-              content: Text(part
-                  ? tr('Hold the button to send the order again to every floor.')
-                  : on
-                      ? tr('Hold the button to stop the presence simulator.')
-                      : tr('Hold the button to start the presence simulator.')))),
+              content: Text(sim.on > 0
+                  ? tr('Hold the button to stop the presence simulator on every floor. Hold a floor tab for one floor only.')
+                  : tr('Hold the button to start the presence simulator on every floor. Hold a floor tab for one floor only.')))),
         onLongPress: () {
           HapticFeedback.mediumImpact();
           widget.onSet(target);
@@ -772,10 +779,14 @@ class _FloorTabs extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.status,
+    required this.onHold,
   });
   final Home home;
   final int selected;
   final ValueChanged<int> onSelect;
+
+  /// Long press: the presence simulator of that floor only.
+  final ValueChanged<Floor> onHold;
 
   /// The floor's board, or null when it has none.
   final FloorBoardStatus? Function(Floor) status;
@@ -799,8 +810,11 @@ class _FloorTabs extends StatelessWidget {
   Widget _tab(BuildContext context, FloorPalette p, Floor f, bool sel, VoidCallback tap) {
     final on = f.lamps.where((l) => l.isOn).length;
     final board = status(f);
+    final simOn = f.simulatorOn;
+    final simWait = f.simulatorPending != null;
     return GestureDetector(
       onTap: tap,
+      onLongPress: () => onHold(f),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -831,6 +845,26 @@ class _FloorTabs extends StatelessWidget {
               style: TextStyle(
                   color: sel ? p.ink : p.muted,
                   fontWeight: sel ? FontWeight.w700 : FontWeight.w600)),
+          // The floor's board says its presence simulator runs (red), or an
+          // order waits for the board's answer (orange).
+          if (simOn || simWait) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: simWait
+                  ? tr('Presence simulator: waiting for the board')
+                  : tr('Presence simulator on'),
+              child: Container(
+                key: ValueKey('simtab${f.index}'),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: simWait ? const Color(0xFFEF6C00) : const Color(0xFFD32F2F),
+                ),
+                child: const Icon(Icons.person_pin_circle_rounded, size: 14, color: Colors.white),
+              ),
+            ),
+          ],
           if (on > 0) ...[
             const SizedBox(width: 6),
             Container(

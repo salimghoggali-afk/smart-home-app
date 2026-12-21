@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:firebase_database/firebase_database.dart';
 import '../core/i18n.dart';
+import 'user_access.dart';
 
 /// Room types offered in the configuration.
 const roomTypes = <String>[
@@ -93,6 +96,7 @@ class Floor {
     this.index = 0,
     this.order = 0,
     this.simulatorState,
+    this.simulatorOrder,
     this.partlyShown = false,
     List<Room>? rooms,
     List<Lamp>? lamps,
@@ -107,6 +111,21 @@ class Floor {
   /// The presence simulator answer of this floor's board
   /// (floors/{f}/simulatorState, APP_SPEC v1.1). Null when no board wrote it.
   final bool? simulatorState;
+
+  /// The presence simulator order of this floor (v2.3,
+  /// floors/{f}/simulatorOrder): the app writes "none", then true or false;
+  /// the floor's board answers in [simulatorState].
+  final Object? simulatorOrder;
+
+  /// True when the board says the simulator runs on this floor.
+  bool get simulatorOn => simulatorState == true;
+
+  /// The order the app last sent, while the board has not answered it.
+  bool? get simulatorPending {
+    final o = simulatorOrder;
+    if (o is bool && o != simulatorOn) return o;
+    return null;
+  }
 
   /// True when this phone shows only some rooms of the floor ("Shown on
   /// this phone"). The wall switch locks then stay read-only, so a phone
@@ -144,6 +163,29 @@ class Floor {
     return null;
   }
 
+  /// The floor with only the rooms that [keep] accepts, and only their
+  /// lamps. Marked [partlyShown] when a room was left out.
+  Floor onlyRooms(bool Function(Room) keep) {
+    final kept = [for (final r in rooms) if (keep(r)) r];
+    final used = {
+      for (final r in kept) ...[
+        ...r.lampPositions,
+        for (final s in r.subRooms) ...s.lampPositions,
+      ],
+    };
+    return Floor(
+      id: id,
+      name: name,
+      index: index,
+      order: order,
+      simulatorState: simulatorState,
+      simulatorOrder: simulatorOrder,
+      partlyShown: partlyShown || kept.length < rooms.length,
+      rooms: kept,
+      lamps: [for (final l in lamps) if (used.contains(l.position)) l],
+    );
+  }
+
   /// Lamps that no room refers to.
   List<Lamp> get freeLamps {
     final used = <int>{
@@ -164,13 +206,18 @@ class Home {
     this.index = 0,
     this.simulatorOrder,
     this.simulatorState = false,
+    this.partOnly = false,
   });
   final String id;
   final String name;
   final int index;
   final List<Floor> floors;
 
-  /// Presence simulator: the app writes one `simulatorOrder` per home
+  /// True for a user who got only some floors of this home (v2.3): they
+  /// cannot rename the home itself.
+  final bool partOnly;
+
+  /// Before v2.3 (not written any more): the app wrote one `simulatorOrder` per home
   /// ("none", then true or false); each floor's board answers in its
   /// floor's `simulatorState`. The home-level `simulatorState` is only read
   /// for older boards that wrote it there.
@@ -185,6 +232,17 @@ class Home {
         index: index,
         simulatorOrder: simulatorOrder,
         simulatorState: simulatorState,
+        partOnly: partOnly,
+      );
+
+  Home asPartOnly() => Home(
+        id: id,
+        name: name,
+        floors: floors,
+        index: index,
+        simulatorOrder: simulatorOrder,
+        simulatorState: simulatorState,
+        partOnly: true,
       );
 
   int get roomCount => floors.fold(0, (n, f) => n + f.rooms.length);
@@ -195,8 +253,9 @@ class Home {
 ///
 /// Layout (lists, so the board can find things by number; items are never
 /// deleted, only marked `archived: true`, so numbers never move):
-///   homes/{h}: name, createdAt, createdBy, simulatorOrder
-///   homes/{h}/floors/{f}: name, simulatorState (written by the floor's board)
+///   homes/{h}: name, createdAt, createdBy
+///   homes/{h}/floors/{f}: name, simulatorOrder (app), simulatorState (the
+///     floor's board)
 ///   homes/{h}/floors/{f}/lamps/{l}: name, order, state, locked, lockstate, mode
 ///   homes/{h}/floors/{f}/rooms/{r}: name, type, lamps/{i}/position
 ///   homes/{h}/floors/{f}/rooms/{r}/rooms/{s}: name, type, lamps/{i}/position
@@ -213,9 +272,119 @@ class HomeRepository {
       ? _floor(h, f).child('rooms/${r.index}/rooms/${r.subIndex}')
       : _floor(h, f).child('rooms/${r.index}');
 
-  /// All homes that are not removed, live.
-  Stream<List<Home>> watchHomes() =>
-      _homes.onValue.map((e) => parseHomes(e.snapshot.value));
+  /// The uid of a user made by the owner (v2.2). When set, the app sees
+  /// only the homes, floors and rooms the owner gave this user
+  /// (`access/{uid}`), with the user's own names (`users/{uid}/labels`), and
+  /// renaming saves the user's own names. Null for the owner.
+  String? userScope;
+
+  /// All homes that are not removed, live (for a user: only theirs).
+  Stream<List<Home>> watchHomes() {
+    final uid = userScope;
+    if (uid != null) return _watchScoped(uid);
+    return _homes.onValue.map((e) => parseHomes(e.snapshot.value));
+  }
+
+  /// A user's homes. The rules do not let a user read the whole `homes`
+  /// list, so each given home is read on its own; with only some floors,
+  /// the home's name and each given floor are read on their own (v2.3).
+  Stream<List<Home>> _watchScoped(String uid) {
+    late final StreamController<List<Home>> out;
+    StreamSubscription<DatabaseEvent>? accessSub, labelsSub;
+    // One listener per database path, with its last value.
+    final subs = <String, StreamSubscription<DatabaseEvent>>{};
+    final values = <String, Object?>{};
+    var grants = <int, HomeGrant>{};
+    var labels = Labels.empty;
+    var gotAccess = false, gotLabels = false;
+
+    List<String> pathsOf(int h, HomeGrant g) => g.all
+        ? ['homes/$h']
+        : ['homes/$h/name', 'homes/$h/archived', for (final f in g.floors) 'homes/$h/floors/$f'];
+
+    void emit() {
+      if (!gotAccess || !gotLabels || out.isClosed) return;
+      final needed = [for (final e in grants.entries) ...pathsOf(e.key, e.value)];
+      // Wait until every path answered once.
+      if (needed.any((p) => !values.containsKey(p))) return;
+      final homes = <Home>[];
+      for (final h in grants.keys.toList()..sort()) {
+        final g = grants[h]!;
+        Object? m;
+        if (g.all) {
+          m = values['homes/$h'];
+        } else {
+          final name = values['homes/$h/name'];
+          if (name == null) continue; // the home does not exist
+          m = {
+            'name': name,
+            'archived': values['homes/$h/archived'],
+            'floors': {
+              for (final f in g.floors)
+                if (values['homes/$h/floors/$f'] is Map) '$f': values['homes/$h/floors/$f'],
+            },
+          };
+        }
+        if (m is! Map || _archived(m)) continue;
+        homes.add(labels.apply(g.apply(parseHome(h, m))));
+      }
+      out.add(homes);
+    }
+
+    void onAccess(Object? value) {
+      grants = AppUser.parseGrants(value);
+      gotAccess = true;
+      final needed = {for (final e in grants.entries) ...pathsOf(e.key, e.value)};
+      for (final p in subs.keys.toList()) {
+        if (!needed.contains(p)) {
+          subs.remove(p)?.cancel();
+          values.remove(p);
+        }
+      }
+      for (final p in needed) {
+        subs[p] ??= _db.ref(p).onValue.listen(
+          (e) {
+            values[p] = e.snapshot.value;
+            emit();
+          },
+          onError: (_) {
+            values[p] = null;
+            emit();
+          },
+        );
+      }
+      emit();
+    }
+
+    out = StreamController<List<Home>>(
+      onListen: () {
+        accessSub = _db.ref('access/$uid').onValue.listen(
+            (e) => onAccess(e.snapshot.value),
+            onError: out.addError);
+        labelsSub = _db.ref('users/$uid/labels').onValue.listen((e) {
+          labels = Labels.parse(e.snapshot.value);
+          gotLabels = true;
+          emit();
+        }, onError: (_) {
+          gotLabels = true;
+          emit();
+        });
+      },
+      onCancel: () async {
+        await accessSub?.cancel();
+        await labelsSub?.cancel();
+        for (final s in subs.values) {
+          await s.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  /// Saves a user's own name for something (see [Labels]).
+  Future<void> _label(String key, String name) =>
+      _db.ref('users/$userScope/labels/$key').set(name.trim());
 
   /// The next free number in a list.
   Future<int> _next(DatabaseReference list) async {
@@ -234,28 +403,30 @@ class HomeRepository {
       'name': name.trim(),
       'createdAt': ServerValue.timestamp,
       'createdBy': uid,
-      'simulatorOrder': 'none',
       if (floors.isNotEmpty)
         'floors': {
-          for (var i = 0; i < floors.length; i++) '$i': {'name': floors[i]},
+          for (var i = 0; i < floors.length; i++)
+            '$i': {'name': floors[i], 'simulatorOrder': 'none'},
         },
     });
     return h;
   }
 
-  Future<void> renameHome(int h, String name) =>
-      _home(h).child('name').set(name.trim());
+  Future<void> renameHome(int h, String name) => userScope != null
+      ? _label(Labels.homeKey(h), name)
+      : _home(h).child('name').set(name.trim());
 
   Future<void> archiveHome(int h) => _home(h).child('archived').set(true);
 
   Future<void> addFloor(int h, String name) async {
     final list = _home(h).child('floors');
     final f = await _next(list);
-    await list.child('$f').set({'name': name.trim()});
+    await list.child('$f').set({'name': name.trim(), 'simulatorOrder': 'none'});
   }
 
-  Future<void> renameFloor(int h, int f, String name) =>
-      _floor(h, f).child('name').set(name.trim());
+  Future<void> renameFloor(int h, int f, String name) => userScope != null
+      ? _label(Labels.floorKey(h, f), name)
+      : _floor(h, f).child('name').set(name.trim());
 
   Future<void> archiveFloor(int h, Floor floor) async {
     await _turnOff(h, floor.index, floor.lamps);
@@ -271,7 +442,9 @@ class HomeRepository {
   }
 
   Future<void> updateRoom(int h, int f, Room r, String name, String type) =>
-      _room(h, f, r).update({'name': name.trim(), 'type': type});
+      userScope != null
+          ? _label(Labels.roomKey(h, f, r), name)
+          : _room(h, f, r).update({'name': name.trim(), 'type': type});
 
   /// Removes a room: its lamps are turned off and marked removed too.
   Future<void> archiveRoom(int h, Floor floor, Room r) async {
@@ -334,8 +507,9 @@ class HomeRepository {
   Future<void> assignLamp(int h, int f, Room r, Lamp lamp) =>
       _setRoomLamps(h, f, r, [...r.lampPositions, lamp.position]);
 
-  Future<void> renameLamp(int h, int f, Lamp lamp, String name) =>
-      _lamp(h, f, lamp.index).child('name').set(name.trim());
+  Future<void> renameLamp(int h, int f, Lamp lamp, String name) => userScope != null
+      ? _label(Labels.lampKey(h, f, lamp.index), name)
+      : _lamp(h, f, lamp.index).child('name').set(name.trim());
 
   /// Turns the lamp off, takes it out of every room and marks it removed.
   Future<void> archiveLamp(int h, Floor floor, Lamp lamp) async {
@@ -373,12 +547,18 @@ class HomeRepository {
     await ref.set(level.clamp(0, 100));
   }
 
-  /// Asks the board to start (true) or stop (false) the presence simulator
-  /// of the home: writes "none", then the boolean.
-  Future<void> setSimulator(int h, bool on) async {
-    final ref = _home(h).child('simulatorOrder');
+  /// Asks a floor's board to start (true) or stop (false) its presence
+  /// simulator (v2.3): writes "none", then the boolean, in
+  /// floors/{f}/simulatorOrder.
+  Future<void> setFloorSimulator(int h, int f, bool on) async {
+    final ref = _floor(h, f).child('simulatorOrder');
     await ref.set('none');
     await ref.set(on);
+  }
+
+  /// The master button: the same order to each floor, in its own field.
+  Future<void> setSimulator(int h, Iterable<int> floors, bool on) async {
+    await Future.wait([for (final f in floors) setFloorSimulator(h, f, on)]);
   }
 
   /// Asks the board to ignore (true) or obey (false) the wall switch.
@@ -477,6 +657,7 @@ class HomeRepository {
         index: f,
         order: f,
         simulatorState: fv['simulatorState'] is bool ? fv['simulatorState'] as bool : null,
+        simulatorOrder: fv['simulatorOrder'],
         rooms: rooms,
         lamps: lamps,
       ));

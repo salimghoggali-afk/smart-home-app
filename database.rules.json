@@ -18,30 +18,45 @@
       }
     },
     "users": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('owner').val() === auth.uid)",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && (auth.uid === $uid || root.child('owner').val() === auth.uid)"
+      }
+    },
+    "access": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('owner').val() === auth.uid"
       }
     },
     "homes": {
-      ".read": "auth != null && (root.child('owner').val() === auth.uid || root.child('members').child(auth.uid).val() === true)",
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
       ".write": "auth != null && root.child('owner').val() === auth.uid",
       "$home": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === true && root.child('access').child(auth.uid).child($home).child('all').val() === true",
+        "name": {
+          ".read": "auth != null && root.child('members').child(auth.uid).val() === true && root.child('access').child(auth.uid).child($home).exists()"
+        },
+        "archived": {
+          ".read": "auth != null && root.child('members').child(auth.uid).val() === true && root.child('access').child(auth.uid).child($home).exists()"
+        },
         "floors": {
           "$floor": {
-            ".read": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor",
+            ".read": "auth != null && ((root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor) || (root.child('members').child(auth.uid).val() === true && (root.child('access').child(auth.uid).child($home).child('all').val() === true || root.child('access').child(auth.uid).child($home).child('floors').child($floor).val() === true)))",
             "lamps": {
               "$lamp": {
                 "order": {
-                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && (root.child('access').child(auth.uid).child($home).child('all').val() === true || root.child('access').child(auth.uid).child($home).child('floors').child($floor).val() === true) && data.parent().exists()",
                   ".validate": "newData.val() === 'none' || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)"
                 },
                 "locked": {
-                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && (root.child('access').child(auth.uid).child($home).child('all').val() === true || root.child('access').child(auth.uid).child($home).child('floors').child($floor).val() === true) && data.parent().exists()",
                   ".validate": "newData.val() === 'none' || newData.isBoolean()"
                 },
                 "mode": {
-                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
+                  ".write": "auth != null && root.child('members').child(auth.uid).val() === true && (root.child('access').child(auth.uid).child($home).child('all').val() === true || root.child('access').child(auth.uid).child($home).child('floors').child($floor).val() === true) && data.parent().exists()",
                   ".validate": "newData.val() === 'dimmer' || newData.val() === 'switch'"
                 },
                 "state": {
@@ -54,6 +69,10 @@
                 }
               }
             },
+            "simulatorOrder": {
+              ".write": "auth != null && root.child('members').child(auth.uid).val() === true && (root.child('access').child(auth.uid).child($home).child('all').val() === true || root.child('access').child(auth.uid).child($home).child('floors').child($floor).val() === true) && data.parent().exists()",
+              ".validate": "newData.val() === 'none' || newData.isBoolean()"
+            },
             "simulatorState": {
               ".write": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home && root.child('boardAccounts').child(auth.uid).child('floor').val() === $floor && data.parent().exists()",
               ".validate": "newData.isBoolean()"
@@ -62,7 +81,6 @@
         },
         "simulatorOrder": {
           ".read": "auth != null && root.child('boardAccounts').child(auth.uid).child('home').val() === $home",
-          ".write": "auth != null && root.child('members').child(auth.uid).val() === true && data.parent().exists()",
           ".validate": "newData.val() === 'none' || newData.isBoolean()"
         }
       }

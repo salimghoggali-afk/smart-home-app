@@ -11,9 +11,10 @@ import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
 import 'board_setup_screen.dart';
+import 'share_qr_sheet.dart';
 import '../core/i18n.dart';
 
-const appVersion = '2.1.1';
+const appVersion = '2.3.0';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;
@@ -127,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text(name == null || name.isEmpty ? tr('No name yet') : name,
             textAlign: TextAlign.center,
             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-        Text(widget.isOwner ? tr('Owner of this home') : tr('Member'),
+        Text(widget.isOwner ? tr('Owner of this home') : tr('User'),
             textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         _section(context, tr('Account')),
@@ -157,11 +158,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         _section(context, tr('Linked home')),
         Card(
-          child: ListTile(
-            leading: const Icon(Icons.cloud_done_outlined),
-            title: Text(widget.config.projectId),
-            subtitle: Text(widget.config.databaseUrl ?? tr('No database URL')),
-          ),
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.cloud_done_outlined),
+              title: Text(widget.config.projectId),
+              subtitle: Text(widget.config.databaseUrl ?? tr('No database URL')),
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            // Links another phone to this home with this account.
+            ListTile(
+              leading: const Icon(Icons.qr_code_2_rounded),
+              title: Text(tr('Show my QR code')),
+              subtitle: Text(tr('To use your account on another phone')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => showShareQr(context,
+                  config: widget.config, email: widget.user.email ?? '', name: name),
+            ),
+          ]),
         ),
         _section(context, tr('About')),
         Card(
