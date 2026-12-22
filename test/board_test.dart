@@ -16,6 +16,8 @@ void main() {
     final secret = List<int>.generate(32, (i) => i);
     expect(await BoardPop.derive(secret, 'shm-a1b2c3d4e5f6'), '441df09146964ee4');
     expect(await BoardPop.derive(secret, 'SHM-A1B2C3D4E5F6'), '441df09146964ee4');
+    // Test vectors from the firmware 0.4.1 POP_SECRET file.
+    expect(await BoardPop.derive(secret, 'SHM-000000000000'), '52d5b56a7c3249fc');
   });
 
   test('board record and online after 3 minutes of silence', () {

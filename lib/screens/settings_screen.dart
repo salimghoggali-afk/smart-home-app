@@ -11,8 +11,9 @@ import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
 import 'board_setup_screen.dart';
+import '../core/i18n.dart';
 
-const appVersion = '2.0.0';
+const appVersion = '2.1.1';
 
 Widget _section(BuildContext context, String t) {
   final scheme = Theme.of(context).colorScheme;
@@ -64,16 +65,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Your name'),
+        title: Text(tr('Your name')),
         content: TextField(
           controller: c,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: InputDecoration(labelText: tr('Name')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('Save'))),
         ],
       ),
     );
@@ -84,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not save the name.')));
+            SnackBar(content: Text(tr('Could not save the name.'))));
       }
     }
   }
@@ -98,7 +99,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (ok == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Your password was changed.')));
+          SnackBar(content: Text(tr('Your password was changed.'))));
     }
   }
 
@@ -123,58 +124,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(name == null || name.isEmpty ? 'No name yet' : name,
+        Text(name == null || name.isEmpty ? tr('No name yet') : name,
             textAlign: TextAlign.center,
             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-        Text(widget.isOwner ? 'Owner of this home' : 'Member',
+        Text(widget.isOwner ? tr('Owner of this home') : tr('Member'),
             textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-        _section(context, 'Account'),
+        _section(context, tr('Account')),
         Card(
           child: Column(children: [
             ListTile(
               leading: const Icon(Icons.badge_outlined),
-              title: const Text('Name'),
-              subtitle: Text(name == null ? '…' : (name.isEmpty ? 'Add your name' : name)),
+              title: Text(tr('Name')),
+              subtitle: Text(name == null ? '…' : (name.isEmpty ? tr('Add your name') : name)),
               trailing: const Icon(Icons.edit_outlined),
               onTap: name == null ? null : _editName,
             ),
             const Divider(height: 1, indent: 16, endIndent: 16),
             ListTile(
               leading: const Icon(Icons.mail_outline_rounded),
-              title: const Text('Email'),
+              title: Text(tr('Email')),
               subtitle: Text(widget.user.email ?? ''),
             ),
             const Divider(height: 1, indent: 16, endIndent: 16),
             ListTile(
               leading: const Icon(Icons.password_rounded),
-              title: const Text('Change my password'),
+              title: Text(tr('Change my password')),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _changePassword,
             ),
           ]),
         ),
-        _section(context, 'Linked home'),
+        _section(context, tr('Linked home')),
         Card(
           child: ListTile(
             leading: const Icon(Icons.cloud_done_outlined),
             title: Text(widget.config.projectId),
-            subtitle: Text(widget.config.databaseUrl ?? 'No database URL'),
+            subtitle: Text(widget.config.databaseUrl ?? tr('No database URL')),
           ),
         ),
-        _section(context, 'About'),
-        const Card(
+        _section(context, tr('About')),
+        Card(
           child: Column(children: [
             ListTile(
               leading: Icon(Icons.info_outline_rounded),
               title: Text('My Home'),
-              subtitle: Text('Version $appVersion'),
+              subtitle: Text(tr('Version {appVersion}', {'appVersion': appVersion})),
             ),
             Divider(height: 1, indent: 16, endIndent: 16),
             ListTile(
               leading: Icon(Icons.design_services_outlined),
-              title: Text('Designed by'),
-              subtitle: Text('Mr. Karim HADDAD'),
+              title: Text(tr('Designed by')),
+              subtitle: Text(tr('Mr. Karim HADDAD')),
             ),
           ]),
         ),
@@ -195,29 +196,29 @@ class DisplayScreen extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
-          _section(context, 'Theme'),
+          _section(context, tr('Theme')),
           SegmentedButton<ThemeMode>(
-            segments: const [
+            segments: [
               ButtonSegment(
                   value: ThemeMode.system,
                   icon: Icon(Icons.brightness_auto_outlined),
-                  label: Text('Auto')),
+                  label: Text(tr('Auto'))),
               ButtonSegment(
                   value: ThemeMode.light,
                   icon: Icon(Icons.light_mode_outlined),
-                  label: Text('Light')),
+                  label: Text(tr('Light'))),
               ButtonSegment(
                   value: ThemeMode.dark,
                   icon: Icon(Icons.dark_mode_outlined),
-                  label: Text('Dark')),
+                  label: Text(tr('Dark'))),
             ],
             selected: {d.mode},
             onSelectionChanged: (s) => d.setMode(s.first),
           ),
           const SizedBox(height: 8),
-          Text('Auto follows the phone setting.',
+          Text(tr('Auto follows the phone setting.'),
               style: Theme.of(context).textTheme.bodySmall),
-          _section(context, 'Text size'),
+          _section(context, tr('Text size')),
           Card(
             child: RadioGroup<double>(
               groupValue: d.textScale,
@@ -228,8 +229,23 @@ class DisplayScreen extends StatelessWidget {
                 for (final e in DisplaySettings.textScales.entries)
                   RadioListTile<double>(
                     value: e.value,
-                    title: Text(e.key, textScaler: TextScaler.linear(e.value / d.textScale)),
+                    title: Text(tr(e.key), textScaler: TextScaler.linear(e.value / d.textScale)),
                   ),
+              ]),
+            ),
+          ),
+          _section(context, tr('Language')),
+          Card(
+            child: RadioGroup<String>(
+              groupValue: d.languageChoice ?? 'phone',
+              onChanged: (v) {
+                if (v != null) d.setLanguage(v == 'phone' ? null : v);
+              },
+              child: Column(children: [
+                RadioListTile<String>(value: 'phone', title: Text(tr('Same as the phone'))),
+                // Each language is written in itself, so anyone can find theirs.
+                const RadioListTile<String>(value: 'en', title: Text('English')),
+                const RadioListTile<String>(value: 'fr', title: Text('Français')),
               ]),
             ),
           ),
@@ -275,19 +291,17 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
               Text(
-                'Choose what this phone shows. Use it, for example, on a child\'s '
-                'phone to show only their room, or to hide a home. The choice is '
-                'saved on this phone only, and only your password can change it.',
+                tr('Choose what this phone shows. Use it, for example, on a child\'s phone to show only their room, or to hide a home. The choice is saved on this phone only, and only your password can change it.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
               if (home == null) ...[
                 const SizedBox(height: 24),
                 snap.connectionState == ConnectionState.waiting
                     ? const Center(child: CircularProgressIndicator())
-                    : const Text('No home yet. Create it in Operator > Configuration.'),
+                    : Text(tr('No home yet. Create it in Operator > Configuration.')),
               ] else ...[
                 if (homes.length > 1) ...[
-                  _section(context, 'Home'),
+                  _section(context, tr('Home')),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final h in homes)
                       ChoiceChip(
@@ -310,28 +324,28 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
                       if (x != null) v.setMode(home!.index, x);
                     },
                     child: Column(children: [
-                      const RadioListTile<HomeShow>(
+                      RadioListTile<HomeShow>(
                         value: HomeShow.all,
-                        title: Text('Show the whole home'),
+                        title: Text(tr('Show the whole home')),
                       ),
-                      const RadioListTile<HomeShow>(
+                      RadioListTile<HomeShow>(
                         value: HomeShow.chosen,
-                        title: Text('Show only the rooms I choose'),
-                        subtitle: Text('Rooms added later stay hidden until you tick them.'),
+                        title: Text(tr('Show only the rooms I choose')),
+                        subtitle: Text(tr('Rooms added later stay hidden until you tick them.')),
                       ),
                       if (homes.length > 1)
-                        const RadioListTile<HomeShow>(
+                        RadioListTile<HomeShow>(
                           value: HomeShow.hidden,
-                          title: Text('Hide this home on this phone'),
-                          subtitle: Text('It is left out of the home list.'),
+                          title: Text(tr('Hide this home on this phone')),
+                          subtitle: Text(tr('It is left out of the home list.')),
                         ),
                     ]),
                   ),
                 ),
                 if (mode == HomeShow.chosen) ...[
-                  _section(context, 'Rooms shown on this phone'),
+                  _section(context, tr('Rooms shown on this phone')),
                   if (home.roomCount == 0)
-                    const Text('No rooms yet. Add them in Operator > Configuration.')
+                    Text(tr('No rooms yet. Add them in Operator > Configuration.'))
                   else
                     for (final f in home.floors)
                       if (f.rooms.isNotEmpty)
@@ -349,8 +363,8 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
                                       : v.shownRooms.union(ids));
                                 },
                                 child: Text(f.rooms.every((r) => v.shownRooms.contains(r.id))
-                                    ? 'Hide all'
-                                    : 'Show all'),
+                                    ? tr('Hide all')
+                                    : tr('Show all')),
                               ),
                             ),
                             for (final r in f.rooms)
@@ -358,8 +372,8 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
                                 secondary: Icon(roomIcon(r.type)),
                                 title: Text(r.name),
                                 subtitle: Text(r.subRooms.isEmpty
-                                    ? capitalize(r.type)
-                                    : '${capitalize(r.type)}, with ${r.subRooms.map((x) => x.name).join(', ')}'),
+                                    ? roomTypeLabel(r.type)
+                                    : tr('{a}, with {b}', {'a': roomTypeLabel(r.type), 'b': r.subRooms.map((x) => x.name).join(', ')})),
                                 value: v.shownRooms.contains(r.id),
                                 onChanged: (on) {
                                   final next = {...v.shownRooms};
@@ -371,8 +385,7 @@ class _VisibilityScreenState extends State<VisibilityScreen> {
                         ),
                   const SizedBox(height: 8),
                   Text(
-                    'A room is shown with its sub-rooms and lamps. Choosing single '
-                    'devices inside a room can be added later.',
+                    tr('A room is shown with its sub-rooms and lamps. Choosing single devices inside a room can be added later.'),
                     style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
@@ -409,26 +422,25 @@ class BoardWifiScreen extends StatelessWidget {
             child: Column(children: [
               Icon(Icons.bluetooth_searching_rounded, size: 48, color: scheme.primary),
               const SizedBox(height: 12),
-              Text('Change the board\'s Wi-Fi',
+              Text(tr('Change the board\'s Wi-Fi'),
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text(
-                'Use this when the home\'s Wi-Fi name or password changed. '
-                'Do it for each floor\'s board.',
+                tr('Use this when the home\'s Wi-Fi name or password changed. Do it for each floor\'s board.'),
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ]),
           ),
         ),
-        _section(context, 'How it works'),
+        _section(context, tr('How it works')),
         Card(
           child: Column(children: [
             step(Icons.touch_app_outlined,
-                'On the board, press EN twice (less than 5 seconds apart). Its Bluetooth stays on for 10 minutes.'),
-            step(Icons.bluetooth_rounded, 'The phone finds the board nearby over Bluetooth.'),
-            step(Icons.wifi_rounded, 'Choose the Wi-Fi network and type its password.'),
-            step(Icons.check_circle_outline_rounded, 'The board joins the network and the app confirms it.'),
+                tr('On the board, press EN twice (less than 5 seconds apart). Its Bluetooth stays on for 10 minutes.')),
+            step(Icons.bluetooth_rounded, tr('The phone finds the board nearby over Bluetooth.')),
+            step(Icons.wifi_rounded, tr('Choose the Wi-Fi network and type its password.')),
+            step(Icons.check_circle_outline_rounded, tr('The board joins the network and the app confirms it.')),
           ]),
         ),
         const SizedBox(height: 20),
@@ -441,7 +453,7 @@ class BoardWifiScreen extends StatelessWidget {
             ),
           )),
           icon: const Icon(Icons.bluetooth_rounded),
-          label: const Text('Find the board'),
+          label: Text(tr('Find the board')),
         ),
       ],
     );
@@ -471,11 +483,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
   Future<void> _save() async {
     if (_a.text.length < 8) {
-      setState(() => _error = 'Use at least 8 characters.');
+      setState(() => _error = tr('Use at least 8 characters.'));
       return;
     }
     if (_a.text != _b.text) {
-      setState(() => _error = 'The passwords do not match.');
+      setState(() => _error = tr('The passwords do not match.'));
       return;
     }
     setState(() {
@@ -501,24 +513,24 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Change my password',
+          Text(tr('Change my password'),
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           TextField(
             controller: _a,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
+            decoration: InputDecoration(labelText: tr('New password')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _b,
             obscureText: true,
-            decoration: InputDecoration(labelText: 'Confirm new password', errorText: _error),
+            decoration: InputDecoration(labelText: tr('Confirm new password'), errorText: _error),
           ),
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _busy ? null : _save,
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),

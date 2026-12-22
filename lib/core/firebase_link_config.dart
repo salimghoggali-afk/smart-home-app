@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
+import '../core/i18n.dart';
 
 /// The settings needed to connect the app to one Firebase project.
 ///
@@ -59,7 +60,7 @@ class FirebaseLinkConfig {
     final start = text.indexOf('{');
     final end = text.lastIndexOf('}');
     if (start < 0 || end <= start) {
-      throw const FormatException('This is not a Firebase configuration.');
+      throw FormatException(tr('This is not a Firebase configuration.'));
     }
     var body = text.substring(start, end + 1);
     Object? decoded;
@@ -76,11 +77,11 @@ class FirebaseLinkConfig {
       try {
         decoded = jsonDecode(body);
       } on FormatException {
-        throw const FormatException('The configuration text could not be read.');
+        throw FormatException(tr('The configuration text could not be read.'));
       }
     }
     if (decoded is! Map) {
-      throw const FormatException('This is not a Firebase configuration.');
+      throw FormatException(tr('This is not a Firebase configuration.'));
     }
     final map = decoded.cast<String, dynamic>();
     if (map.containsKey('project_info') && map.containsKey('client')) {
@@ -116,7 +117,7 @@ class FirebaseLinkConfig {
     final info = (m['project_info'] as Map).cast<String, dynamic>();
     final clients = (m['client'] as List).cast<Map>();
     if (clients.isEmpty) {
-      throw const FormatException('google-services.json has no Android app.');
+      throw FormatException(tr('google-services.json has no Android app.'));
     }
     Map client = clients.first;
     if (androidPackage != null) {
@@ -147,23 +148,23 @@ class FirebaseLinkConfig {
   List<String> validate() {
     final p = <String>[];
     if (!RegExp(r'^AIza[0-9A-Za-z_\-]{35}$').hasMatch(apiKey)) {
-      p.add('The API key is missing or not valid. It starts with "AIza".');
+      p.add(tr('The API key is missing or not valid. It starts with "AIza".'));
     }
     if (!RegExp(r'^1:\d+:(android|web|ios):[0-9a-f]+$').hasMatch(appId)) {
-      p.add('The App ID is missing or not valid. It looks like 1:1234:android:abcd.');
+      p.add(tr('The App ID is missing or not valid. It looks like 1:1234:android:abcd.'));
     } else if (!appId.contains(':android:')) {
-      p.add('This App ID is for a web or iOS app. Use the Android app ID of the project.');
+      p.add(tr('This App ID is for a web or iOS app. Use the Android app ID of the project.'));
     }
     if (!RegExp(r'^[a-z0-9][a-z0-9\-]{4,29}$').hasMatch(projectId)) {
-      p.add('The project ID is missing or not valid.');
+      p.add(tr('The project ID is missing or not valid.'));
     }
     if (!RegExp(r'^\d+$').hasMatch(messagingSenderId)) {
-      p.add('The sender ID (project number) is missing or not valid.');
+      p.add(tr('The sender ID (project number) is missing or not valid.'));
     }
     if (databaseUrl != null &&
         !RegExp(r'^https://[a-z0-9\-\.]+(firebaseio\.com|firebasedatabase\.app)/?$')
             .hasMatch(databaseUrl!)) {
-      p.add('The database URL is not valid.');
+      p.add(tr('The database URL is not valid.'));
     }
     return p;
   }

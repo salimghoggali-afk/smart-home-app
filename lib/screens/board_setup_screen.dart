@@ -6,6 +6,7 @@ import '../core/board_ble.dart';
 import '../core/board_pop.dart';
 import '../core/board_repository.dart';
 import '../core/home_repository.dart';
+import '../core/i18n.dart';
 
 /// What the Bluetooth setup is for (APP_SPEC v1.1, sections 3 and 4).
 enum BoardSetupMode {
@@ -88,9 +89,9 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
   bool get _isMove => widget.mode == BoardSetupMode.move;
 
   String get _title => switch (widget.mode) {
-        BoardSetupMode.add => 'Add a board',
-        BoardSetupMode.move => 'Move the board',
-        BoardSetupMode.wifi => 'Board Wi-Fi',
+        BoardSetupMode.add => tr('Add a board'),
+        BoardSetupMode.move => tr('Move the board'),
+        BoardSetupMode.wifi => tr('Board Wi-Fi'),
       };
 
   @override
@@ -142,9 +143,9 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       final p = await _ble.permissions();
       if (p != 'granted') {
         setState(() => _searchProblem = switch (p) {
-              'bluetooth_off' => 'Bluetooth is off. Turn it on, then search again.',
-              'no_ble' => 'This phone has no Bluetooth Low Energy.',
-              _ => 'Allow "Nearby devices" (Bluetooth) for My Home, then search again.',
+              'bluetooth_off' => tr('Bluetooth is off. Turn it on, then search again.'),
+              'no_ble' => tr('This phone has no Bluetooth Low Energy.'),
+              _ => tr('Allow "Nearby devices" (Bluetooth) for My Home, then search again.'),
             });
         return;
       }
@@ -182,7 +183,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         throw BoardBleException('bad_answer');
       }
       if (idFromName != null && idFromName != id) {
-        throw _Problem('The board gave another id ($id) than its name. Contact the installer.');
+        throw _Problem(tr('The board gave another id ({id}) than its name. Contact the installer.', {'id': id}));
       }
       _boardId = id;
       _fw = info['fw']?.toString();
@@ -205,7 +206,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       _fail(e.text, retry: _Step.search);
     } catch (e) {
       await _ble.disconnect();
-      _fail('Could not read the board: $e', retry: _Step.search);
+      _fail(tr('Could not read the board: {e}', {'e': e}), retry: _Step.search);
     }
   }
 
@@ -217,13 +218,12 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
             context: context,
             builder: (c) => AlertDialog(
               icon: const Icon(Icons.info_outline_rounded),
-              title: const Text('This board is already set up'),
-              content: const Text(
-                  'Set it up again from the start? Its old home, floor and sign-in '
-                  'are replaced. To change only the Wi-Fi, use Settings > Board Wi-Fi.'),
+              title: Text(tr('This board is already set up')),
+              content: Text(
+                  tr('Set it up again from the start? Its old home, floor and sign-in are replaced. To change only the Wi-Fi, use Settings > Board Wi-Fi.')),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Set up again')),
+                TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Set up again'))),
               ],
             ),
           );
@@ -242,13 +242,12 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       case BoardSetupMode.move:
         if (_boardId != widget.board?.id) {
           await _ble.disconnect();
-          _fail('This is not the board you chose (${widget.board?.label}). '
-              'Pick the right one in the list.', retry: _Step.search);
+          _fail(tr('This is not the board you chose ({a}). Pick the right one in the list.', {'a': widget.board?.label}), retry: _Step.search);
           return;
         }
         if (!_provisioned) {
           await _ble.disconnect();
-          _fail('This board is not set up. Use Operator > Boards > Add a board.',
+          _fail(tr('This board is not set up. Use Operator > Boards > Add a board.'),
               retry: _Step.search);
           return;
         }
@@ -256,8 +255,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       case BoardSetupMode.wifi:
         if (!_provisioned) {
           await _ble.disconnect();
-          _fail('This board is not set up yet. The installer adds it in '
-              'Operator > Boards > Add a board.', retry: _Step.search);
+          _fail(tr('This board is not set up yet. The installer adds it in Operator > Boards > Add a board.'), retry: _Step.search);
           return;
         }
         setState(() => _step = _Step.wifi);
@@ -271,24 +269,22 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.key_rounded),
-        title: const Text('Board code'),
+        title: Text(tr('Board code')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(firstTry
-              ? 'The app cannot work out this board\'s code. Type it (test boards use '
-                  '${BoardPop.testPop}).'
-              : 'The board refused the code. Type the board code to try again '
-                  '(test boards use ${BoardPop.testPop}).'),
+              ? tr('The app cannot work out this board\'s code. Type it (test boards use {testPop}).', {'testPop': BoardPop.testPop})
+              : tr('The board refused the code. Type the board code to try again (test boards use {testPop}).', {'testPop': BoardPop.testPop})),
           const SizedBox(height: 12),
           TextField(
             controller: c,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Board code (PoP)'),
+            decoration: InputDecoration(labelText: tr('Board code (PoP)')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Connect')),
+              onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('Connect'))),
         ],
       ),
     );
@@ -342,11 +338,11 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     try {
       if (_isAdd) {
         if (_account == null) {
-          _line('Creating the board\'s own sign-in');
+          _line(tr('Creating the board\'s own sign-in'));
           _account = await widget.boards.createBoardAccount(id);
           _lineDone();
         }
-        _line('Saving the board in the home');
+        _line(tr('Saving the board in the home'));
         await widget.boards.register(
           boardId: id,
           home: _home!,
@@ -356,7 +352,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         );
         _registered = true;
         _lineDone();
-        _line('Sending the Firebase settings to the board');
+        _line(tr('Sending the Firebase settings to the board'));
         final cloud = widget.boards.cloudSettings();
         final r = await _ble.sendJson('cloud-config', {
           'v': 1,
@@ -371,28 +367,28 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         _checkOk(r);
         _lineDone();
       } else if (_isMove) {
-        _line('Saving the new place');
+        _line(tr('Saving the new place'));
         await widget.boards.move(widget.board!, _home!, _floor!);
         _moved = true;
         _lineDone();
-        _line('Sending the new place to the board');
+        _line(tr('Sending the new place to the board'));
         _checkOk(await _ble.sendJson('cloud-config', {'v': 1, 'homeIdx': _home, 'floor': _floor}));
         _lineDone();
       }
       if (!_isMove) {
-        _line('Sending the Wi-Fi to the board');
+        _line(tr('Sending the Wi-Fi to the board'));
         await _ble.wifiConfig(_otherNetwork ? _ssidText.text.trim() : _ssid!, _wifiPassword.text);
         _lineDone();
       }
-      _line('Waiting for the board to connect');
+      _line(tr('Waiting for the board to connect'));
       await _waitStatus();
       _lineDone();
-      _line('Saving on the board');
+      _line(tr('Saving on the board'));
       final c = await _ble.sendJson('prov-confirm', {'v': 1, 'commit': true});
       if (c['ok'] == false) {
         throw _Problem(c['err'] == 'not_ready'
-            ? 'The board is not ready yet. Try again.'
-            : 'The board refused to save (${c['err'] ?? 'error'}).');
+            ? tr('The board is not ready yet. Try again.')
+            : tr('The board refused to save ({a}).', {'a': c['err'] ?? 'error'}));
       }
       _committed = true;
       _lineDone();
@@ -402,7 +398,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
           await widget.boards.dropAccount(_before!.account!);
         } catch (_) {}
       }
-      _line('Waiting for the board to come online');
+      _line(tr('Waiting for the board to come online'));
       _online = await _waitOnline(id);
       _lineDone(_online);
       if (mounted) setState(() => _step = _Step.done);
@@ -411,15 +407,14 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     } on BoardBleException catch (e) {
       _fail(e.message, retry: _Step.search);
     } catch (e) {
-      _fail('Something went wrong: $e', retry: _isMove ? _Step.place : _Step.wifi);
+      _fail(tr('Something went wrong: {e}', {'e': e}), retry: _isMove ? _Step.place : _Step.wifi);
     }
   }
 
   void _checkOk(Map<String, dynamic> r) {
     if (r['ok'] == true) return;
     final field = r['field'];
-    throw _Problem('The board refused the settings'
-        '${field == null ? '' : ' ($field)'}: ${r['err'] ?? 'error'}.');
+    throw _Problem(tr('The board refused the settings{a}: {b}.', {'a': field == null ? '' : ' ($field)', 'b': r['err'] ?? tr('error')}));
   }
 
   /// prov-status every second for up to 60 s (APP_SPEC 3.3 step 8).
@@ -428,38 +423,35 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     Map<String, dynamic> last = const {};
     while (DateTime.now().isBefore(end)) {
       await Future<void>.delayed(const Duration(seconds: 1));
-      if (!mounted) throw _Problem('Stopped.');
+      if (!mounted) throw _Problem(tr('Stopped.'));
       last = await _ble.sendJson('prov-status', {'v': 1});
       final wifi = last['wifi'];
       final cloud = last['cloud'];
       final floor = last['floor'];
       if (wifi == 'connected' && cloud == 'ok' && floor == 'ok') return;
       if (wifi == 'auth_failed') {
-        throw _Problem('The Wi-Fi password is wrong.', retry: _Step.wifi);
+        throw _Problem(tr('The Wi-Fi password is wrong.'), retry: _Step.wifi);
       }
       if (wifi == 'ap_not_found') {
-        throw _Problem('The board cannot find this Wi-Fi network. '
-            'Is it close enough to the router?', retry: _Step.wifi);
+        throw _Problem(tr('The board cannot find this Wi-Fi network. Is it close enough to the router?'), retry: _Step.wifi);
       }
       if (cloud == 'auth_failed') {
-        throw _Problem('Firebase refused the board\'s sign-in. '
-            'Check that Email/Password sign-in is on in Firebase.');
+        throw _Problem(tr('Firebase refused the board\'s sign-in. Check that Email/Password sign-in is on in Firebase.'));
       }
       if (cloud == 'permission_denied') {
-        throw _Problem('The database refused the board. '
-            'Install the v2.0 database rules (Operator > Boards shows how).');
+        throw _Problem(tr('The database refused the board. Install the v2.0 database rules (Operator > Boards shows how).'));
       }
       if (floor == 'floor_missing') {
-        throw _Problem('The board cannot find this floor in the database.',
+        throw _Problem(tr('The board cannot find this floor in the database.'),
             retry: _isAdd || _isMove ? _Step.place : _Step.wifi);
       }
     }
     if (last['wifi'] != 'connected') {
-      throw _Problem('The board did not join the Wi-Fi in 60 seconds.', retry: _Step.wifi);
+      throw _Problem(tr('The board did not join the Wi-Fi in 60 seconds.'), retry: _Step.wifi);
     }
     throw _Problem(last['cloud'] == 'unreachable'
-        ? 'The board joined the Wi-Fi but cannot reach Firebase (no internet?).'
-        : 'The board did not finish connecting in 60 seconds.');
+        ? tr('The board joined the Wi-Fi but cannot reach Firebase (no internet?).')
+        : tr('The board did not finish connecting in 60 seconds.'));
   }
 
   /// Waits for a fresh lastSeen after the reboot (APP_SPEC 3.3 step 10).
@@ -487,7 +479,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         body: SafeArea(
           child: switch (_step) {
             _Step.search => _searchView(),
-            _Step.connecting => _busyView('Connecting to ${_bleBoard?.name ?? 'the board'}...'),
+            _Step.connecting => _busyView(tr('Connecting to {a}...', {'a': _bleBoard?.name ?? tr('the board')})),
             _Step.place => _placeView(),
             _Step.wifi => _wifiView(),
             _Step.running => _runView(),
@@ -528,15 +520,14 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     return ListView(padding: const EdgeInsets.all(20), children: [
       _hint(switch (widget.mode) {
         BoardSetupMode.add =>
-          'A new board (or one after a factory reset) is ready at once. Stay close to it.',
+          tr('A new board (or one after a factory reset) is ready at once. Stay close to it.'),
         BoardSetupMode.move || BoardSetupMode.wifi =>
-          'On the board, press EN twice (less than 5 seconds apart). '
-              'Its Bluetooth then stays on for 10 minutes. Stay close to it.',
+          tr('On the board, press EN twice (less than 5 seconds apart). Its Bluetooth then stays on for 10 minutes. Stay close to it.'),
       }),
       const SizedBox(height: 16),
       Row(children: [
         Expanded(
-          child: Text('Boards nearby',
+          child: Text(tr('Boards nearby'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         ),
         if (_scanning)
@@ -545,7 +536,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
           TextButton.icon(
             onPressed: _search,
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Search again'),
+            label: Text(tr('Search again')),
           ),
       ]),
       if (_searchProblem != null)
@@ -556,8 +547,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       if (!_scanning && _found.isEmpty && _searchProblem == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Text('No board found. Check that it is powered and in setup mode, '
-              'then search again.',
+          child: Text(tr('No board found. Check that it is powered and in setup mode, then search again.'),
               textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
         ),
       for (final b in _found)
@@ -566,7 +556,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
             leading: const Icon(Icons.developer_board_rounded),
             title: Text(b.name),
             subtitle: Text(_isMove && b.boardId == widget.board?.id
-                ? 'This is the board to move · ${_signal(b.rssi)}'
+                ? tr('This is the board to move · {a}', {'a': _signal(b.rssi)})
                 : _signal(b.rssi)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _scanning ? null : () => _connect(b),
@@ -576,22 +566,22 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
   }
 
   static String _signal(int rssi) => rssi >= -60
-      ? 'Strong signal'
+      ? tr('Strong signal')
       : rssi >= -75
-          ? 'Good signal'
-          : 'Weak signal, come closer';
+          ? tr('Good signal')
+          : tr('Weak signal, come closer');
 
   Widget _placeView() {
     final home = [for (final h in _homeList) if (h.index == _home) h].firstOrNull;
     final floors = home?.floors ?? const <Floor>[];
     final floorOk = floors.any((f) => f.index == _floor);
     return ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Board ${_boardId ?? ''}${_fw == null ? '' : ' · firmware $_fw'}',
+      Text(tr('Board {a}{b}', {'a': _boardId ?? '', 'b': _fw == null ? '' : tr(' · firmware {fw}', {'fw': _fw})}),
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 16),
       DropdownButtonFormField<int>(
         initialValue: _homeList.any((h) => h.index == _home) ? _home : null,
-        decoration: const InputDecoration(labelText: 'Home'),
+        decoration: InputDecoration(labelText: tr('Home')),
         items: [
           for (final h in _homeList) DropdownMenuItem(value: h.index, child: Text(h.name)),
         ],
@@ -605,7 +595,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       DropdownButtonFormField<int>(
         key: ValueKey('floors$_home'),
         initialValue: floorOk ? _floor : null,
-        decoration: const InputDecoration(labelText: 'Floor this board controls'),
+        decoration: InputDecoration(labelText: tr('Floor this board controls')),
         items: [
           for (final f in floors) DropdownMenuItem(value: f.index, child: Text(f.name)),
         ],
@@ -615,9 +605,9 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         const SizedBox(height: 12),
         TextField(
           controller: _name,
-          decoration: const InputDecoration(
-            labelText: 'Board name (optional)',
-            hintText: 'Ground floor master',
+          decoration: InputDecoration(
+            labelText: tr('Board name (optional)'),
+            hintText: tr('Ground floor master'),
           ),
         ),
       ],
@@ -633,7 +623,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
                   if (_networks.isEmpty) _loadWifi();
                 }
               },
-        child: Text(_isMove ? 'Move the board' : 'Next: Wi-Fi'),
+        child: Text(_isMove ? tr('Move the board') : tr('Next: Wi-Fi')),
       ),
     ]);
   }
@@ -644,7 +634,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
         Expanded(
-          child: Text('Wi-Fi networks the board sees',
+          child: Text(tr('Wi-Fi networks the board sees'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         ),
         if (_wifiLoading)
@@ -664,16 +654,16 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
             RadioListTile<String>(
               value: n.ssid,
               title: Text(n.ssid),
-              subtitle: Text(n.open ? 'Open network · ${_signal(n.rssi)}' : _signal(n.rssi)),
+              subtitle: Text(n.open ? tr('Open network · {a}', {'a': _signal(n.rssi)}) : _signal(n.rssi)),
               secondary: Icon(n.rssi >= -60
                   ? Icons.wifi_rounded
                   : n.rssi >= -75
                       ? Icons.wifi_2_bar_rounded
                       : Icons.wifi_1_bar_rounded),
             ),
-          const RadioListTile<String>(
+          RadioListTile<String>(
             value: _other,
-            title: Text('Other network (hidden)'),
+            title: Text(tr('Other network (hidden)')),
           ),
         ]),
       ),
@@ -683,14 +673,14 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
           child: TextField(
             controller: _ssidText,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Network name'),
+            decoration: InputDecoration(labelText: tr('Network name')),
           ),
         ),
       TextField(
         controller: _wifiPassword,
         obscureText: !_showPassword,
         decoration: InputDecoration(
-          labelText: 'Wi-Fi password',
+          labelText: tr('Wi-Fi password'),
           suffixIcon: IconButton(
             onPressed: () => setState(() => _showPassword = !_showPassword),
             icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded),
@@ -698,12 +688,12 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         ),
       ),
       const SizedBox(height: 8),
-      Text('The board works on 2.4 GHz Wi-Fi.',
+      Text(tr('The board works on 2.4 GHz Wi-Fi.'),
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
       const SizedBox(height: 24),
       FilledButton(
         onPressed: ready ? _run : null,
-        child: Text(_isAdd ? 'Set up the board' : 'Send the new Wi-Fi'),
+        child: Text(_isAdd ? tr('Set up the board') : tr('Send the new Wi-Fi')),
       ),
     ]);
   }
@@ -723,7 +713,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
   Widget _runView() => ListView(padding: const EdgeInsets.all(20), children: [
         _progressList(),
         const SizedBox(height: 16),
-        Text('Keep the phone close to the board.',
+        Text(tr('Keep the phone close to the board.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
@@ -732,14 +722,14 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
     final scheme = Theme.of(context).colorScheme;
     final text = switch (widget.mode) {
       BoardSetupMode.add => _online
-          ? 'The board is set up and online.'
-          : 'The board is set up, but it is not online yet. Check it in Operator > Boards in a minute.',
+          ? tr('The board is set up and online.')
+          : tr('The board is set up, but it is not online yet. Check it in Operator > Boards in a minute.'),
       BoardSetupMode.move => _online
-          ? 'The board now controls its new floor and is online.'
-          : 'The board was moved, but it is not online yet. Check it in a minute.',
+          ? tr('The board now controls its new floor and is online.')
+          : tr('The board was moved, but it is not online yet. Check it in a minute.'),
       BoardSetupMode.wifi => _online
-          ? 'The board uses the new Wi-Fi and is online.'
-          : 'The board saved the new Wi-Fi, but it is not online yet. Check it in a minute.',
+          ? tr('The board uses the new Wi-Fi and is online.')
+          : tr('The board saved the new Wi-Fi, but it is not online yet. Check it in a minute.'),
     };
     return ListView(padding: const EdgeInsets.all(20), children: [
       _progressList(),
@@ -752,7 +742,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       FilledButton(
         onPressed: () => Navigator.of(context).pop(true),
         style: FilledButton.styleFrom(backgroundColor: scheme.primary),
-        child: const Text('Done'),
+        child: Text(tr('Done')),
       ),
     ]);
   }
@@ -765,7 +755,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       const SizedBox(height: 16),
       Icon(Icons.error_outline_rounded, size: 56, color: scheme.error),
       const SizedBox(height: 12),
-      Text(_failure ?? 'Something went wrong.',
+      Text(_failure ?? tr('Something went wrong.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600)),
       const SizedBox(height: 24),
@@ -776,13 +766,13 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
           if (retry == _Step.wifi && _networks.isEmpty) _loadWifi();
         },
         child: Text(switch (retry) {
-          _Step.wifi => 'Change the Wi-Fi',
-          _Step.place => 'Change the home or floor',
-          _ => 'Search again',
+          _Step.wifi => tr('Change the Wi-Fi'),
+          _Step.place => tr('Change the home or floor'),
+          _ => tr('Search again'),
         }),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Close')),
+      TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Close'))),
     ]);
   }
 }

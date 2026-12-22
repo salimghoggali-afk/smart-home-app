@@ -138,6 +138,8 @@ class VisibilitySettings extends ChangeNotifier {
       name: f.name,
       index: f.index,
       order: f.order,
+      simulatorState: f.simulatorState,
+      partlyShown: rooms.length < f.rooms.length,
       rooms: rooms,
       lamps: [for (final l in f.lamps) if (used.contains(l.position)) l],
     );

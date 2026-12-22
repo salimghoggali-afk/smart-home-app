@@ -6,6 +6,7 @@ import '../ui/app_logo.dart';
 import '../ui/theme.dart';
 import 'auth_gate.dart';
 import 'link_start_screen.dart';
+import '../core/i18n.dart';
 
 /// First screen. Plays a short animation while it loads the saved Firebase
 /// link, then opens the start screen (no link yet) or the connected screen.
@@ -48,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen>
       config = await widget.linkService.load();
       if (config != null) await widget.linkService.start(config);
     } catch (e) {
-      startError = 'The saved project could not start. Please link it again.';
+      startError = tr('The saved project could not start. Please link it again.');
       config = null;
       await widget.linkService.reset();
     }
@@ -115,7 +116,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.5)),
                           const SizedBox(height: 6),
-                          Text('Your home, in your hand',
+                          Text(tr('Your home, in your hand'),
                               style: text.bodyLarge?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.65))),
                         ],
@@ -139,13 +140,13 @@ class _SplashScreenState extends State<SplashScreen>
                               strokeWidth: 2.5, color: AppColors.glow),
                         ),
                         const SizedBox(height: 28),
-                        Text('DESIGNED BY',
+                        Text(tr('DESIGNED BY'),
                             style: text.labelSmall?.copyWith(
                                 color: AppColors.glow,
                                 letterSpacing: 2,
                                 fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
-                        Text('Mr. Karim HADDAD',
+                        Text(tr('Mr. Karim HADDAD'),
                             textAlign: TextAlign.center,
                             style: text.bodyMedium?.copyWith(
                                 color: Colors.white.withValues(alpha: 0.85),

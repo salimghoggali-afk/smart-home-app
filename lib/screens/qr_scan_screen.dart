@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/firebase_link_config.dart';
+import '../core/i18n.dart';
 
 /// Camera screen that reads a link QR code and returns the config.
 class QrScanScreen extends StatefulWidget {
@@ -53,13 +54,13 @@ class _QrScanScreenState extends State<QrScanScreen> {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         foregroundColor: Colors.white,
-        title: const Text('Scan link code',
+        title: Text(tr('Scan link code'),
             style: TextStyle(color: Colors.white)),
         actions: [
           ValueListenableBuilder(
             valueListenable: _controller,
             builder: (_, state, _) => IconButton(
-              tooltip: 'Flashlight',
+              tooltip: tr('Flashlight'),
               icon: Icon(state.torchState == TorchState.on
                   ? Icons.flash_on_rounded
                   : Icons.flash_off_rounded),
@@ -96,7 +97,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  _error ?? 'Point the camera at the QR code of your home.',
+                  _error ?? tr('Point the camera at the QR code of your home.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _error == null
@@ -130,8 +131,8 @@ class _CameraError extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             denied
-                ? 'The app needs the camera to scan the code. Allow it in the phone settings, or enter the details by hand.'
-                : 'The camera could not start. You can enter the details by hand instead.',
+                ? tr('The app needs the camera to scan the code. Allow it in the phone settings, or enter the details by hand.')
+                : tr('The camera could not start. You can enter the details by hand instead.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white, fontSize: 15),
           ),

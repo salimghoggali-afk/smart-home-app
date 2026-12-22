@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import '../core/i18n.dart';
 
 /// A master board seen over Bluetooth while it is in setup mode.
 class BleBoard {
@@ -35,17 +36,17 @@ class BoardBleException implements Exception {
   final String? detail;
 
   String get message => switch (code) {
-        'permission' => 'The app is not allowed to use Bluetooth.',
-        'bluetooth_off' => 'Bluetooth is off. Turn it on and try again.',
-        'not_found' => 'The board is no longer seen. Search again.',
-        'connect_failed' => 'Could not connect to the board. Stay close to it and try again.',
+        'permission' => tr('The app is not allowed to use Bluetooth.'),
+        'bluetooth_off' => tr('Bluetooth is off. Turn it on and try again.'),
+        'not_found' => tr('The board is no longer seen. Search again.'),
+        'connect_failed' => tr('Could not connect to the board. Stay close to it and try again.'),
         'session_failed' =>
-          'The board refused the secure connection (wrong board code).',
-        'timeout' => 'The board did not answer in time.',
-        'wifi_failed' => 'The board did not accept the Wi-Fi settings.',
-        'send_failed' => 'The board did not answer. Stay close to it and try again.',
-        'bad_answer' => 'The board sent an answer the app does not understand.',
-        _ => 'Bluetooth error ($code).',
+          tr('The board refused the secure connection (wrong board code).'),
+        'timeout' => tr('The board did not answer in time.'),
+        'wifi_failed' => tr('The board did not accept the Wi-Fi settings.'),
+        'send_failed' => tr('The board did not answer. Stay close to it and try again.'),
+        'bad_answer' => tr('The board sent an answer the app does not understand.'),
+        _ => tr('Bluetooth error ({code}).', {'code': code}),
       };
 
   @override
@@ -64,7 +65,7 @@ class BoardBle {
     } on PlatformException catch (e) {
       throw BoardBleException(e.code, e.message);
     } on MissingPluginException {
-      throw BoardBleException('failed', 'Bluetooth setup works on Android only.');
+      throw BoardBleException('failed', tr('Bluetooth setup works on Android only.'));
     }
   }
 
