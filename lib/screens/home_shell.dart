@@ -11,6 +11,7 @@ import '../core/home_repository.dart';
 import '../core/link_service.dart';
 import '../core/visibility_settings.dart';
 import '../ui/app_logo.dart';
+import 'board_console_screen.dart';
 import 'boards_screen.dart';
 import 'configuration_screen.dart';
 import 'floor_view.dart';
@@ -26,7 +27,8 @@ enum _Page { home, configuration, boards, profile, names, display, visibility, w
 
 /// The signed-in app. Side menu of the owner:
 ///   Home, with the list of homes when there are several
-///   Operator (daily operator code): Configuration, Boards, Unlink the home
+///   Operator (daily operator code): Configuration, Boards, Console,
+///   Unlink the home
 ///   Settings: Profile, Names, Display, Shown on this phone, Board Wi-Fi
 ///   (all but Display need the user's own password), Users (the owner's
 ///   password every time)
@@ -130,6 +132,19 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _unlinkProtected() async {
     Navigator.of(context).pop();
     if (await _operator() && mounted) await _unlink();
+  }
+
+  /// The console opens over the menu pages, so the operator lock does not
+  /// close it in the middle of a Bluetooth session.
+  Future<void> _openConsole() async {
+    Navigator.of(context).pop();
+    if (!await _operator() || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BoardConsoleScreen(
+        labelOf: (id) =>
+            [for (final b in _boards.boards) if (b.id == id) b].firstOrNull?.label,
+      ),
+    ));
   }
 
   Future<void> _signOut() async {
@@ -437,6 +452,12 @@ class _HomeShellState extends State<HomeShell> {
                   selected: page == _Page.boards,
                   indent: 16,
                   onTap: () => _open(_Page.boards),
+                ),
+                item(
+                  icon: Icons.terminal_rounded,
+                  label: tr('Console'),
+                  indent: 16,
+                  onTap: _openConsole,
                 ),
                 item(
                   icon: Icons.link_off_rounded,
