@@ -29,7 +29,7 @@ class BoardWifi {
 
 /// A Bluetooth step that failed, with a code from the Android side:
 /// permission, bluetooth_off, not_found, connect_failed, session_failed,
-/// send_failed, wifi_failed, busy, timeout, failed.
+/// send_failed, no_endpoint, disconnected, wifi_failed, busy, timeout, failed.
 class BoardBleException implements Exception {
   BoardBleException(this.code, [this.detail]);
   final String code;
@@ -45,6 +45,8 @@ class BoardBleException implements Exception {
         'timeout' => tr('The board did not answer in time.'),
         'wifi_failed' => tr('The board did not accept the Wi-Fi settings.'),
         'send_failed' => tr('The board did not answer. Stay close to it and try again.'),
+        'disconnected' => tr('The Bluetooth link to the board was lost.'),
+        'no_endpoint' => tr('The firmware of this board is too old for this. Update the board.'),
         'bad_answer' => tr('The board sent an answer the app does not understand.'),
         _ => tr('Bluetooth error ({code}).', {'code': code}),
       };

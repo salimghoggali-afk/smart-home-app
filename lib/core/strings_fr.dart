@@ -181,8 +181,6 @@ const frStrings = <String, String>{
       'la carte',
   'A new board (or one after a factory reset) is ready at once. Stay close to it.':
       'Une nouvelle carte (ou une carte après réinitialisation) est prête tout de suite. Restez près d’elle.',
-  'On the board, press EN twice (less than 5 seconds apart). Its Bluetooth then stays on for 10 minutes. Stay close to it.':
-      'Sur la carte, appuyez deux fois sur EN (à moins de 5 secondes d’intervalle). Son Bluetooth reste alors actif 10 minutes. Restez près d’elle.',
   'Boards nearby':
       'Cartes à proximité',
   'Search again':
@@ -317,8 +315,8 @@ const frStrings = <String, String>{
       'Réinitialisation',
   'Remove this board from the list?':
       'Retirer cette carte de la liste ?',
-  'The board can no longer use the database at once. Use this for a board that was reset on the board itself (EN pressed 3 times), lost or replaced.':
-      'La carte ne peut plus utiliser la base de données immédiatement. À utiliser pour une carte réinitialisée sur la carte elle-même (EN appuyé 3 fois), perdue ou remplacée.',
+  'The board can no longer use the database at once. Use this for a board that was reset with its own buttons (hold SETUP 10 s, or hold BOOT 10 s, release, then press BOOT once within 5 s), lost or replaced.':
+      'La carte ne peut plus utiliser la base de données immédiatement. À utiliser pour une carte réinitialisée avec ses propres boutons (maintenir SETUP 10 s, ou maintenir BOOT 10 s, relâcher, puis appuyer une fois sur BOOT dans les 5 s), perdue ou remplacée.',
   'Remove':
       'Retirer',
   'Remove from the list':
@@ -855,8 +853,6 @@ const frStrings = <String, String>{
       'À utiliser quand le nom ou le mot de passe du Wi-Fi de la maison a changé. Faites-le pour la carte de chaque étage.',
   'How it works':
       'Comment ça marche',
-  'On the board, press EN twice (less than 5 seconds apart). Its Bluetooth stays on for 10 minutes.':
-      'Sur la carte, appuyez deux fois sur EN (à moins de 5 secondes d’intervalle). Son Bluetooth reste actif 10 minutes.',
   'The phone finds the board nearby over Bluetooth.':
       'Le téléphone trouve la carte à proximité par Bluetooth.',
   'Choose the Wi-Fi network and type its password.':
@@ -1139,4 +1135,74 @@ const frStrings = <String, String>{
       'Cette carte n’est pas sur l’un de vos étages. Vous ne pouvez changer le Wi-Fi que des cartes de vos étages.',
   'Only the boards of your floors are listed.':
       'Seules les cartes de vos étages sont affichées.',
+  'Press the BLE button twice.':
+      'Appuyez deux fois sur le bouton BLE.',
+  'The Bluetooth link to the board was lost.':
+      'La liaison Bluetooth avec la carte est perdue.',
+  'The firmware of this board is too old for this. Update the board.':
+      'Le firmware de cette carte est trop ancien pour cela. Mettez la carte à jour.',
+  'The Wi-Fi name was not found.':
+      'Le nom du Wi-Fi est introuvable.',
+  'The board\'s account is wrong or was deleted. Add the board again.':
+      'Le compte de la carte est incorrect ou a été supprimé. Ajoutez de nouveau la carte.',
+  'The database rules, or the board\'s entry in boardAccounts, do not allow this.':
+      'Les règles de la base de données, ou l’entrée de la carte dans boardAccounts, ne le permettent pas.',
+  'The board needs a new certificate list.':
+      'La carte a besoin d’une nouvelle liste de certificats.',
+  'The STM32 does not answer. Check the wiring and the STM32 firmware.':
+      'Le STM32 ne répond pas. Vérifiez le câblage et le firmware du STM32.',
+  '... {n} lines skipped':
+      '... {n} lignes ignorées',
+  '--- Connected again. The board repeats its last lines. ---':
+      '--- Reconnecté. La carte répète ses dernières lignes. ---',
+  'The log is copied. Paste it in a message.':
+      'Le journal est copié. Collez-le dans un message.',
+  'The board does not allow "{line}" over Bluetooth.':
+      'La carte n’autorise pas « {line} » par Bluetooth.',
+  'The board does not know "{line}". Try "help".':
+      'La carte ne connaît pas « {line} ». Essayez « help ».',
+  'This command is too long.':
+      'Cette commande est trop longue.',
+  'The board is busy. Try again in a moment.':
+      'La carte est occupée. Réessayez dans un instant.',
+  'The board refused the command ({err}).':
+      'La carte a refusé la commande ({err}).',
+  'Console':
+      'Console',
+  'Clear the screen':
+      'Effacer l’écran',
+  'Copy all':
+      'Tout copier',
+  'No board found. Check that it is powered and that its Bluetooth is open, then search again.':
+      'Aucune carte trouvée. Vérifiez qu’elle est alimentée et que son Bluetooth est ouvert, puis relancez la recherche.',
+  'Bluetooth is about to close':
+      'Le Bluetooth va se fermer',
+  'Bluetooth open, {m} min left at most':
+      'Bluetooth ouvert, encore {m} min au maximum',
+  'Waiting for the log...':
+      'En attente du journal...',
+  'No lines':
+      'Aucune ligne',
+  'Go to the last line':
+      'Aller à la dernière ligne',
+  'More commands':
+      'Autres commandes',
+  'List of commands':
+      'Liste des commandes',
+  'Presence simulator status':
+      'État du simulateur de présence',
+  'More lines in the log':
+      'Plus de lignes dans le journal',
+  'Fewer lines in the log':
+      'Moins de lignes dans le journal',
+  'Ask the STM32 for all lamp states again':
+      'Redemander au STM32 l’état de toutes les lampes',
+  'Test a lamp: it really changes':
+      'Tester une lampe : elle change vraiment',
+  'Test the lock of a lamp':
+      'Tester le verrouillage d’une lampe',
+  'Command':
+      'Commande',
+  'Send':
+      'Envoyer',
 };

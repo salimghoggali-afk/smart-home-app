@@ -3,20 +3,21 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/board_ble.dart';
-import '../core/board_pop.dart';
 import '../core/board_repository.dart';
 import '../core/home_repository.dart';
 import '../core/i18n.dart';
+import 'board_connect.dart';
 
 /// What the Bluetooth setup is for (APP_SPEC v1.1, sections 3 and 4).
 enum BoardSetupMode {
   /// First installation (Operator > Boards > Add a board).
   add,
 
-  /// Move a set-up board to another home or floor (double EN press).
+  /// Move a set-up board to another home or floor (BLE button pressed twice).
   move,
 
-  /// Change only the board's Wi-Fi (Settings > Board Wi-Fi, double EN press).
+  /// Change only the board's Wi-Fi (Settings > Board Wi-Fi, BLE button pressed
+  /// twice).
   wifi,
 }
 
@@ -174,71 +175,40 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
       _scanning = true;
       _searchProblem = null;
     });
-    try {
-      final p = await _ble.permissions();
-      if (p != 'granted') {
-        setState(() => _searchProblem = switch (p) {
-              'bluetooth_off' => tr('Bluetooth is off. Turn it on, then search again.'),
-              'no_ble' => tr('This phone has no Bluetooth Low Energy.'),
-              _ => tr('Allow "Nearby devices" (Bluetooth) for My Home, then search again.'),
-            });
-        return;
-      }
-      final list = await _ble.scan();
-      if (mounted) setState(() => _found = list);
-    } on BoardBleException catch (e) {
-      if (mounted) setState(() => _searchProblem = e.message);
-    } finally {
-      if (mounted) setState(() => _scanning = false);
-    }
+    final r = await findBoards(_ble);
+    if (!mounted) return;
+    setState(() {
+      _scanning = false;
+      _searchProblem = r.problem;
+      if (r.problem == null) _found = r.boards;
+    });
   }
 
   // ----- 2. Connect -----
 
-  Future<void> _connect(BleBoard b, {String? typedPop}) async {
+  Future<void> _connect(BleBoard b) async {
     setState(() {
       _bleBoard = b;
       _step = _Step.connecting;
     });
-    final idFromName = b.boardId;
-    String? pop = typedPop;
-    if (pop == null && idFromName != null) pop = await BoardPop.forBoard(idFromName);
-    if (pop == null) {
-      pop = await _askPop(firstTry: true);
-      if (pop == null) {
+    try {
+      final info = await openBoardSession(context, _ble, b);
+      if (info == null) {
         if (mounted) setState(() => _step = _Step.search);
         return;
       }
-    }
-    try {
-      await _ble.connect(b, pop);
-      final info = await _ble.sendJson('dev-info', {'v': 1});
-      final id = info['deviceId']?.toString();
-      if (info['ok'] == false || id == null || !id.startsWith('shm-')) {
-        throw BoardBleException('bad_answer');
-      }
-      if (idFromName != null && idFromName != id) {
-        throw _Problem(tr('The board gave another id ({id}) than its name. Contact the installer.', {'id': id}));
-      }
-      _boardId = id;
-      _fw = info['fw']?.toString();
-      _provisioned = info['provisioned'] == true;
-      _before = await widget.boards.readBoard(id).catchError((_) => null);
+      _boardId = info.id;
+      _fw = info.fw;
+      _provisioned = info.provisioned;
+      _before = await widget.boards.readBoard(info.id).catchError((_) => null);
       if (!mounted) return;
       await _afterDevInfo();
     } on BoardBleException catch (e) {
       await _ble.disconnect();
-      if (!mounted) return;
-      if (e.code == 'session_failed') {
-        final again = await _askPop(firstTry: false);
-        if (again != null && mounted) return _connect(b, typedPop: again);
-        if (mounted) setState(() => _step = _Step.search);
-        return;
-      }
       _fail(e.message, retry: _Step.search);
-    } on _Problem catch (e) {
+    } on BoardIdMismatch catch (e) {
       await _ble.disconnect();
-      _fail(e.text, retry: _Step.search);
+      _fail(e.message, retry: _Step.search);
     } catch (e) {
       await _ble.disconnect();
       _fail(tr('Could not read the board: {e}', {'e': e}), retry: _Step.search);
@@ -302,35 +272,6 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         setState(() => _step = _Step.wifi);
         _loadWifi();
     }
-  }
-
-  Future<String?> _askPop({required bool firstTry}) async {
-    final c = TextEditingController();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.key_rounded),
-        title: Text(tr('Board code')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(firstTry
-              ? tr('The app cannot work out this board\'s code. Type it (test boards use {testPop}).', {'testPop': BoardPop.testPop})
-              : tr('The board refused the code. Type the board code to try again (test boards use {testPop}).', {'testPop': BoardPop.testPop})),
-          const SizedBox(height: 12),
-          TextField(
-            controller: c,
-            autofocus: true,
-            decoration: InputDecoration(labelText: tr('Board code (PoP)')),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('Connect'))),
-        ],
-      ),
-    );
-    c.dispose();
-    return (r == null || r.isEmpty) ? null : r;
   }
 
   // ----- 3. Wi-Fi -----
@@ -563,7 +504,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         BoardSetupMode.add =>
           tr('A new board (or one after a factory reset) is ready at once. Stay close to it.'),
         BoardSetupMode.move || BoardSetupMode.wifi =>
-          tr('On the board, press EN twice (less than 5 seconds apart). Its Bluetooth then stays on for 10 minutes. Stay close to it.'),
+          openBluetoothHelp,
       }),
       const SizedBox(height: 16),
       Row(children: [
@@ -603,20 +544,14 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
             leading: const Icon(Icons.developer_board_rounded),
             title: Text(b.name),
             subtitle: Text(_isMove && b.boardId == widget.board?.id
-                ? tr('This is the board to move · {a}', {'a': _signal(b.rssi)})
-                : _signal(b.rssi)),
+                ? tr('This is the board to move · {a}', {'a': signalText(b.rssi)})
+                : signalText(b.rssi)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _scanning ? null : () => _connect(b),
           ),
         ),
     ]);
   }
-
-  static String _signal(int rssi) => rssi >= -60
-      ? tr('Strong signal')
-      : rssi >= -75
-          ? tr('Good signal')
-          : tr('Weak signal, come closer');
 
   Widget _placeView() {
     final home = [for (final h in _homeList) if (h.index == _home) h].firstOrNull;
@@ -701,7 +636,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
             RadioListTile<String>(
               value: n.ssid,
               title: Text(n.ssid),
-              subtitle: Text(n.open ? tr('Open network · {a}', {'a': _signal(n.rssi)}) : _signal(n.rssi)),
+              subtitle: Text(n.open ? tr('Open network · {a}', {'a': signalText(n.rssi)}) : signalText(n.rssi)),
               secondary: Icon(n.rssi >= -60
                   ? Icons.wifi_rounded
                   : n.rssi >= -75

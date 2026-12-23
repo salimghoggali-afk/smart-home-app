@@ -32,7 +32,8 @@ import org.greenrobot.eventbus.ThreadMode
 import java.util.Locale
 
 /**
- * Bluetooth setup of the home's master boards (APP_SPEC v1.1, section 3).
+ * Bluetooth setup of the home's master boards (APP_SPEC v1.1, section 3) and
+ * their console (APP_SPEC v1.5, section 8).
  *
  * Channel "myhome/board_ble":
  *   permissions()                 -> "granted" | "denied" | "bluetooth_off" | "no_ble"
@@ -43,7 +44,8 @@ import java.util.Locale
  *   wifiConfig({ssid, password})  -> null; sends and applies prov-config
  *   disconnect()                  -> null
  * Errors use the codes: permission, bluetooth_off, not_found, connect_failed,
- * session_failed, send_failed, wifi_failed, busy, timeout.
+ * session_failed, send_failed, no_endpoint, disconnected, wifi_failed, busy,
+ * timeout.
  */
 class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler {
 
@@ -52,6 +54,7 @@ class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler
         const val SERVICE_UUID = "4d415354-4552-534d-4152-54484f4d4521"
         private const val PERMISSION_REQUEST = 4711
         private const val CONNECT_TIMEOUT_MS = 25000L
+        private const val SEND_TIMEOUT_MS = 20000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -60,6 +63,8 @@ class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler
     private var pendingConnect: MethodChannel.Result? = null
     private var pendingPermission: MethodChannel.Result? = null
     private var connectTimeout: Runnable? = null
+    private var pendingSend: MethodChannel.Result? = null
+    private var sendTimeout: Runnable? = null
 
     private val adapter
         get() = (activity.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -191,7 +196,13 @@ class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler
                 })
             }
             ESPConstants.EVENT_DEVICE_CONNECTION_FAILED -> finishConnect("connect_failed")
-            ESPConstants.EVENT_DEVICE_DISCONNECTED -> finishConnect("connect_failed")
+            ESPConstants.EVENT_DEVICE_DISCONNECTED -> {
+                finishConnect("connect_failed")
+                // The link dropped after the session was open: forget the
+                // device. A write on a dead link gets no callback, and the
+                // library would then block the next one on the main thread.
+                if (device != null) disconnect()
+            }
         }
     }
 
@@ -210,16 +221,46 @@ class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler
 
     // ----- Custom endpoints -----
 
+    /** One request at a time: the library cannot run two together. */
     private fun send(path: String, data: String, result: MethodChannel.Result) {
-        val d = device ?: run { result.error("connect_failed", null, null); return }
+        val d = device ?: run { result.error("disconnected", null, null); return }
+        if (pendingSend != null) { result.error("busy", null, null); return }
+        pendingSend = result
+        val timeout = Runnable {
+            if (pendingSend === result) {
+                finishSend(result) { it.error("timeout", null, null) }
+                disconnect()
+            }
+        }
+        sendTimeout = timeout
+        main.postDelayed(timeout, SEND_TIMEOUT_MS)
         d.sendDataToCustomEndPoint(path, data.toByteArray(Charsets.UTF_8), object : ResponseListener {
             override fun onSuccess(returnData: ByteArray?) {
-                main.post { result.success(String(returnData ?: ByteArray(0), Charsets.UTF_8)) }
+                main.post {
+                    finishSend(result) {
+                        it.success(String(returnData ?: ByteArray(0), Charsets.UTF_8))
+                    }
+                }
             }
             override fun onFailure(e: Exception?) {
-                main.post { result.error("send_failed", e?.message, null) }
+                // The library's text when the board has no such endpoint.
+                val missing = e?.message?.startsWith("Characteristic is not available") == true
+                main.post {
+                    finishSend(result) {
+                        it.error(if (missing) "no_endpoint" else "send_failed", e?.message, null)
+                    }
+                }
             }
         })
+    }
+
+    /** Answers [r] once, if it is still the request in progress. */
+    private fun finishSend(r: MethodChannel.Result, answer: (MethodChannel.Result) -> Unit) {
+        if (pendingSend !== r) return
+        sendTimeout?.let { main.removeCallbacks(it) }
+        sendTimeout = null
+        pendingSend = null
+        answer(r)
     }
 
     // ----- Wi-Fi (standard prov-scan / prov-config) -----
@@ -280,6 +321,7 @@ class BoardBle(private val activity: Activity) : MethodChannel.MethodCallHandler
     fun disconnect() {
         try { device?.disconnectDevice() } catch (_: Exception) {}
         device = null
+        pendingSend?.let { r -> finishSend(r) { it.error("disconnected", null, null) } }
         if (EventBus.getDefault().isRegistered(this)) EventBus.getDefault().unregister(this)
     }
 }

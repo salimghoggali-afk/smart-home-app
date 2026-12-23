@@ -14,3 +14,4 @@ Changes from upstream:
 - `ESPDevice`: no longer logs the PoP or Wi-Fi passwords.
 - Protobuf classes in `src/main/java/espressif` are generated from `proto/` with
   `protoc 3.25.5 --java_out=lite:` (no protobuf Gradle plugin needed).
+- `BLETransport`: asks for an MTU of 517 instead of 512 (APP_SPEC v1.5, 8.1).

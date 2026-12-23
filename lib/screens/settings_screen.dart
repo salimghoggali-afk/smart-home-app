@@ -10,6 +10,7 @@ import '../core/firebase_link_config.dart';
 import '../core/home_repository.dart';
 import '../core/visibility_settings.dart';
 import '../ui/room_icons.dart';
+import 'board_connect.dart';
 import 'board_setup_screen.dart';
 import 'share_qr_sheet.dart';
 import '../core/i18n.dart';
@@ -450,7 +451,7 @@ class BoardWifiScreen extends StatelessWidget {
         Card(
           child: Column(children: [
             step(Icons.touch_app_outlined,
-                tr('On the board, press EN twice (less than 5 seconds apart). Its Bluetooth stays on for 10 minutes.')),
+                openBluetoothHelp),
             step(Icons.bluetooth_rounded, tr('The phone finds the board nearby over Bluetooth.')),
             step(Icons.wifi_rounded, tr('Choose the Wi-Fi network and type its password.')),
             step(Icons.check_circle_outline_rounded, tr('The board joins the network and the app confirms it.')),
