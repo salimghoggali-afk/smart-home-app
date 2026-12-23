@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'board_ble.dart';
+import 'board_status.dart';
 import 'i18n.dart';
 
 /// Sends a JSON object to an endpoint of the board (BoardBle.sendJson).
@@ -62,13 +63,18 @@ class ConsoleLine {
 }
 
 /// The console of a master board over an open Bluetooth session (APP_SPEC
-/// v1.5, section 8): reads the log all the time and runs commands. Log reads
-/// and commands go one after the other, never two at once.
+/// v1.5 and v1.6, section 8): reads the status and the log all the time and
+/// runs commands. Requests go one after the other, never two at once.
 class BoardConsole extends ChangeNotifier {
-  BoardConsole(this._send, {this.pollEvery = const Duration(milliseconds: 500)});
+  BoardConsole(
+    this._send, {
+    this.pollEvery = const Duration(milliseconds: 500),
+    this.statusEvery = const Duration(seconds: 2),
+  });
 
   final BoardSend _send;
   final Duration pollEvery;
+  final Duration statusEvery;
 
   static const endpoint = 'console';
 
@@ -82,6 +88,17 @@ class BoardConsole extends ChangeNotifier {
   static const _maxBadAnswers = 3;
 
   final lines = <ConsoleLine>[];
+
+  /// The last status, null until the board gave one.
+  BoardStatus? get status => _status;
+  BoardStatus? _status;
+
+  /// False when the board's firmware has no "status" request (before 1.3.1).
+  bool get statusSupported => _statusSupported;
+  bool _statusSupported = true;
+  bool _statusDue = true;
+  Timer? _statusTimer;
+
   bool get running => _running;
   bool _running = false;
   bool _disposed = false;
@@ -96,6 +113,8 @@ class BoardConsole extends ChangeNotifier {
     if (_running) return;
     _running = true;
     _since = 0;
+    _statusDue = true;
+    _statusSupported = true;
     var bad = 0;
     try {
       while (_running) {
@@ -105,6 +124,15 @@ class BoardConsole extends ChangeNotifier {
         }
         var again = false;
         try {
+          if (_statusDue && _statusSupported) {
+            _statusDue = false;
+            _statusTimer = Timer(statusEvery, () {
+              _statusDue = true;
+              _wakeUp();
+            });
+            await _readStatus();
+            if (!_running) break;
+          }
           again = await _readLog();
           bad = 0;
         } on BoardBleException catch (e) {
@@ -114,6 +142,7 @@ class BoardConsole extends ChangeNotifier {
       }
     } finally {
       _running = false;
+      _statusTimer?.cancel();
       for (final (_, c) in _commands) {
         c.completeError(BoardBleException('disconnected'));
       }
@@ -160,6 +189,17 @@ class BoardConsole extends ChangeNotifier {
       done.completeError(e);
       if (e.code != 'bad_answer') rethrow;
     }
+  }
+
+  Future<void> _readStatus() async {
+    final r = await _send(endpoint, {'v': 1, 'op': 'status'});
+    if (r['ok'] == true) {
+      _status = BoardStatus(r);
+    } else if (r['err'] != 'busy') {
+      _status = null;
+      _statusSupported = false;
+    }
+    _changed();
   }
 
   /// Reads one part of the log. True when the board has more to give now.

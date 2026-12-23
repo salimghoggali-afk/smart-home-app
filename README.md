@@ -78,9 +78,11 @@ boardAccounts/{uid}                    home, floor (strings), boardId (owner)
   gets it as `POP_A` / `POP_B` halves from `board-pop-key.json`.
 - Android side: `android/app/.../BoardBle.kt` (channel `myhome/board_ble`)
   over Espressif's library built from source in `android/esp_provisioning`.
-- Console (APP_SPEC v1.5, section 8): Operator > Console reads the board's log
-  and runs its status and test commands on the `console` endpoint of the same
-  Bluetooth session. Code: `lib/core/board_console.dart`.
+- Console (APP_SPEC v1.6, section 8): Operator > Console shows the board's state
+  as five chips with the fix for each problem (`status`, firmware 1.3.1), and
+  its log and test commands under Details (firmware 1.3.0), on the `console`
+  endpoint of the same Bluetooth session. Code: `lib/core/board_console.dart`,
+  `lib/core/board_status.dart`.
 - Screens: Operator > Boards (add, move, restart, identify, factory reset),
   Settings > Board Wi-Fi (Wi-Fi only).
 

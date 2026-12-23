@@ -3,17 +3,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smarthome/core/board_ble.dart';
 import 'package:smarthome/core/board_console.dart';
+import 'package:smarthome/core/board_status.dart';
 import 'package:smarthome/core/i18n.dart';
 import 'package:smarthome/core/strings_fr.dart';
 import 'package:smarthome/screens/board_connect.dart';
 import 'package:smarthome/screens/board_console_screen.dart';
 
-/// A board that answers like APP_SPEC v1.5, section 8.
+/// A healthy answer, from APP_SPEC v1.6, 8.6.
+Map<String, dynamic> _good() => {
+      'v': 1, 'ok': true, 'wifi': 'connected', 'wifiReason': 0, 'rssi': -52,
+      'account': 'ok', 'db': 'ok', 'stm': 'up', 'fw': '1.3.1', 'fwState': 'idle',
+      'certs': 'built-in', 'certProblem': false, 'provisioned': true, 'lamps': 4,
+      'uptime': 3600, 'bleLeft': 540,
+    };
+
+/// A board that answers like APP_SPEC v1.6, section 8.
 class _Board {
   final log = <String>[];
   int firstKept = 0; // lines before this one were overwritten
   int perAnswer = 3;
   final requests = <Map<String, Object?>>[];
+
+  /// Null: firmware 1.3.0, which does not know "status".
+  Map<String, dynamic>? status;
   bool linkLost = false;
   bool _busy = false;
   bool overlapped = false;
@@ -30,6 +42,9 @@ class _Board {
     expect(path, 'console');
     expect(body['v'], 1);
     requests.add(body);
+    if (body['op'] == 'status') {
+      return status ?? {'v': 1, 'ok': false, 'err': 'unknown'};
+    }
     if (body['op'] == 'cmd') {
       final line = body['line'];
       if (line == 'pop') return {'v': 1, 'ok': false, 'err': 'not_allowed'};
@@ -92,6 +107,54 @@ void main() {
     expect(ConsoleLine.hintOf('I (1) net: connected'), isNull);
   });
 
+  test('status codes: chips, fixes, unknown codes', () {
+    BoardStatus s(Map<String, dynamic> c) => BoardStatus({..._good(), ...c});
+    expect(s({}).allGood, isTrue);
+    expect(s({}).fixes, isEmpty);
+    expect(s({}).wifi.text, '-52 dBm');
+    expect(s({'wifi': 'wrong_password', 'account': 'unknown', 'db': 'unknown'}).fixes,
+        [contains('Settings > Board Wi-Fi')]);
+    expect(s({'wifi': 'failed', 'wifiReason': 8}).wifi.fix, contains('reason 8'));
+    expect(s({'account': 'refused'}).account.level, StatusLevel.problem);
+    expect(s({'db': 'rules_refused'}).fixes, [contains('rules')]);
+    // One certificate problem: two red chips, one fix.
+    final cert = s({'db': 'cert_refused', 'certProblem': true});
+    expect(cert.database.level, StatusLevel.problem);
+    expect(cert.certificates.level, StatusLevel.problem);
+    expect(cert.fixes, [contains('certificate list')]);
+    // A board not set up: the same fix is said once.
+    final fresh = s({'wifi': 'not_configured', 'account': 'not_configured', 'db': 'not_configured'});
+    expect(fresh.fixes, [contains('Operator > Boards')]);
+    final future = s({'wifi': 'x', 'account': 'x', 'db': 'x', 'stm': 'x', 'fwState': 'x'});
+    expect([for (final c in future.chips.take(4)) c.text], ['?', '?', '?', '?']);
+    expect(future.updateNote, isNull);
+    expect(s({'fwState': 'validating'}).updateNote, isNotNull);
+    expect(s({'certs': '2027-01'}).certificates.text, 'List 2027-01');
+  });
+
+  test('status is read again and again; an old board is asked once', () async {
+    final b = _Board()..status = _good();
+    final c = BoardConsole(b.send,
+        pollEvery: const Duration(milliseconds: 10), statusEvery: const Duration(milliseconds: 30));
+    final run = c.run();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(c.status!.allGood, isTrue);
+    b.status = {..._good(), 'stm': 'down'};
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(c.status!.stm32.level, StatusLevel.problem);
+    expect(b.overlapped, isFalse);
+    b.status = null; // as firmware 1.3.0
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(c.statusSupported, isFalse);
+    int asked() => b.requests.where((r) => r['op'] == 'status').length;
+    final n = asked();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(asked(), n);
+    expect(c.running, isTrue);
+    c.stop();
+    await run;
+  });
+
   test('reads everything, reports lost lines, runs commands one at a time', () async {
     final b = _Board()
       ..log.addAll([for (var i = 0; i < 10; i++) 'I (1) boot: $i'])
@@ -124,7 +187,7 @@ void main() {
     }, pollEvery: const Duration(milliseconds: 1));
     await expectLater(c.run(),
         throwsA(isA<BoardBleException>().having((e) => e.code, 'code', 'bad_answer')));
-    expect(calls, 3);
+    expect(calls, 4); // one status, then three log reads
   });
 
   Future<void> settle(WidgetTester t) async {
@@ -165,6 +228,7 @@ void main() {
     expect(find.textContaining('device login refused').hitTestable(), findsOneWidget);
     expect(find.textContaining('Add the board again'), findsOneWidget);
     expect(find.text('Bluetooth open, 59 min left at most'), findsOneWidget);
+    expect(find.textContaining('needs firmware 1.3.1'), findsOneWidget);
 
     await t.tap(find.text('diag'));
     await settle(t);
@@ -194,6 +258,48 @@ void main() {
     expect(find.textContaining('min left at most'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('simple view: chips, fix, time left, Details and back', (t) async {
+    t.view.physicalSize = const Size(1080, 2160);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final b = _Board()
+      ..status = _good()
+      ..log.add('I (1) boot: hello');
+    final ble = _FakeBle(b);
+    await t.pumpWidget(MaterialApp(home: BoardConsoleScreen(ble: ble)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('SHM-A1B2C3D4E5F6'));
+    await settle(t);
+    if (ble.connects == 0) {
+      await t.enterText(find.byType(TextField), 'abcd1234');
+      await t.tap(find.text('Connect'));
+      await settle(t);
+    }
+    expect(find.text('Everything works.'), findsOneWidget);
+    expect(find.text('Bluetooth closes in 9:00'), findsOneWidget);
+    expect(find.text('fw 1.3.1'), findsOneWidget);
+    expect(find.textContaining('hello'), findsNothing);
+
+    b.status = {..._good(), 'wifi': 'not_found', 'bleLeft': -1};
+    await settle(t);
+    await settle(t);
+    expect(find.text('Everything works.'), findsNothing);
+    expect(find.textContaining('does not see the Wi-Fi'), findsOneWidget);
+    expect(find.text('Bluetooth stays on'), findsOneWidget);
+
+    await t.tap(find.text('Details'));
+    await settle(t);
+    expect(find.textContaining('hello'), findsOneWidget);
+    expect(find.text('Copy all'), findsOneWidget);
+    // The phone's back button returns to the simple view.
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Details'), findsOneWidget);
+    expect(find.textContaining('hello'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 3));
   });
 
   testWidgets('screen in French, commands that need values', (t) async {

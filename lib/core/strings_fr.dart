@@ -785,6 +785,8 @@ const frStrings = <String, String>{
       'Pas encore de nom',
   'Owner of this home':
       'Propriétaire de cette maison',
+  'Wi-Fi':
+      'Wi-Fi',
   'Account':
       'Compte',
   'Add your name':
@@ -1205,4 +1207,74 @@ const frStrings = <String, String>{
       'Commande',
   'Send':
       'Envoyer',
+  'Certificates':
+      'Certificats',
+  'Connected':
+      'Connecté',
+  'Connecting':
+      'Connexion',
+  'Not found':
+      'Introuvable',
+  'Wrong password':
+      'Mot de passe incorrect',
+  'Failed':
+      'Échec',
+  'Refused':
+      'Refusé',
+  'OK':
+      'OK',
+  'Not tried yet':
+      'Pas encore essayé',
+  'Not set up':
+      'Non configuré',
+  'Certificate refused':
+      'Certificat refusé',
+  'Not reached':
+      'Injoignable',
+  'No answer':
+      'Pas de réponse',
+  'Demo':
+      'Démo',
+  'Built-in':
+      'Intégrés',
+  'List {v}':
+      'Liste {v}',
+  'The board does not see the Wi-Fi. Check that the router is on, close enough and in 2.4 GHz. If the Wi-Fi name changed, use Settings > Board Wi-Fi.':
+      'La carte ne voit pas le Wi-Fi. Vérifiez que la box est allumée, assez proche et en 2,4 GHz. Si le nom du Wi-Fi a changé, utilisez Réglages > Wi-Fi des cartes.',
+  'The Wi-Fi password is wrong. Enter it again in Settings > Board Wi-Fi.':
+      'Le mot de passe Wi-Fi est incorrect. Saisissez-le de nouveau dans Réglages > Wi-Fi des cartes.',
+  'The board cannot join the Wi-Fi (reason {n}). Restart the router, then look at the log in Details.':
+      'La carte n’arrive pas à rejoindre le Wi-Fi (raison {n}). Redémarrez la box, puis regardez le journal dans Détails.',
+  'The board\'s account is wrong or was deleted. Add the board again in Operator > Boards.':
+      'Le compte de la carte est incorrect ou a été supprimé. Ajoutez de nouveau la carte dans Opérateur > Cartes.',
+  'The database rules refuse the board. Publish the app\'s latest rules in Firebase. If they are already there, add the board again in Operator > Boards.':
+      'Les règles de la base de données refusent la carte. Publiez les dernières règles de l’application dans Firebase. Si elles y sont déjà, ajoutez de nouveau la carte dans Opérateur > Cartes.',
+  'The board does not reach Firebase. Check the internet connection of the home.':
+      'La carte n’atteint pas Firebase. Vérifiez la connexion Internet de la maison.',
+  'This is a demo firmware without STM32: it does not switch real lamps.':
+      'C’est un firmware de démonstration sans STM32 : il ne commande pas de vraies lampes.',
+  'The board does not accept Firebase\'s certificate. It needs a new certificate list.':
+      'La carte n’accepte pas le certificat de Firebase. Elle a besoin d’une nouvelle liste de certificats.',
+  'The new firmware is still being checked by the board. Keep the board powered.':
+      'La carte vérifie encore son nouveau firmware. Laissez-la sous tension.',
+  'The board is receiving a new firmware. Keep the board powered.':
+      'La carte reçoit un nouveau firmware. Laissez-la sous tension.',
+  'The board is not set up yet. Add it in Operator > Boards.':
+      'La carte n’est pas encore configurée. Ajoutez-la dans Opérateur > Cartes.',
+  'Bluetooth stays on':
+      'Le Bluetooth reste actif',
+  'Bluetooth closes in {t}':
+      'Le Bluetooth se ferme dans {t}',
+  'Reading the board...':
+      'Lecture de la carte...',
+  'No answer from the board yet.':
+      'Pas encore de réponse de la carte.',
+  'Everything works.':
+      'Tout fonctionne.',
+  'Details':
+      'Détails',
+  'Log and test commands':
+      'Journal et commandes de test',
+  'This board shows its log only. The simple view needs firmware 1.3.1.':
+      'Cette carte n’affiche que son journal. La vue simple demande le firmware 1.3.1.',
 };

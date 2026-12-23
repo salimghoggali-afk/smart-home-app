@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/board_ble.dart';
 import '../core/board_console.dart';
+import '../core/board_status.dart';
 import '../core/i18n.dart';
 import 'board_connect.dart';
 
 /// Operator > Console: what a board is doing, read over Bluetooth, so it also
-/// works when the board is offline (APP_SPEC v1.5, section 8).
+/// works when the board is offline (APP_SPEC v1.6, section 8). First five
+/// chips with the fix for each problem; the log and the commands are under
+/// Details.
 class BoardConsoleScreen extends StatefulWidget {
   const BoardConsoleScreen({super.key, this.labelOf, this.ble});
 
@@ -25,8 +28,8 @@ class BoardConsoleScreen extends StatefulWidget {
 
 class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
   /// The board keeps Bluetooth open this long at most while the console is
-  /// used (8.1). It does not say how much is left, so the app counts from the
-  /// moment it connected: the real time left can only be shorter.
+  /// used (8.1). Firmware before 1.3.1 does not say how much is left, so the
+  /// app counts from the moment it connected: the real time can be shorter.
   static const _bleLimit = Duration(minutes: 60);
 
   static const _quick = ['diag', 'stats', 'info', 'fw'];
@@ -45,6 +48,7 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
   DateTime? _connectedAt;
   Timer? _clock;
 
+  bool _detailsOpen = false;
   final _scroll = ScrollController();
   bool _follow = true;
   final _input = TextEditingController();
@@ -168,12 +172,14 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
 
   Future<void> _copyAll() async {
     final info = _info;
+    final status = _console.status;
     final head = [
       if (_board != null) _label(_board!),
       if (info != null) info.id,
       if (info?.fw != null) tr('fw {fw}', {'fw': info!.fw}),
     ].join(' · ');
-    await Clipboard.setData(ClipboardData(text: '$head\n${_console.asText}'));
+    await Clipboard.setData(ClipboardData(
+        text: [head, if (status != null) status.asText, _console.asText].join('\n')));
     if (mounted) _snack(tr('The log is copied. Paste it in a message.'));
   }
 
@@ -230,11 +236,19 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
   @override
   Widget build(BuildContext context) {
     final open = _info != null;
-    return Scaffold(
+    // Older firmware has no status: only the log can be shown.
+    final canStatus = _console.statusSupported;
+    final details = open && (_detailsOpen || !canStatus);
+    return PopScope(
+      canPop: !details || !canStatus,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _detailsOpen = false);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(open ? _label(_board!) : tr('Console'), overflow: TextOverflow.ellipsis),
         actions: [
-          if (open) ...[
+          if (details) ...[
             IconButton(
               tooltip: tr('Clear the screen'),
               onPressed: _console.lines.isEmpty ? null : _console.clear,
@@ -248,7 +262,14 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
           ],
         ],
       ),
-      body: SafeArea(child: open ? _consoleView() : _searchView()),
+      body: SafeArea(
+        child: !open
+            ? _searchView()
+            : details
+                ? _consoleView()
+                : _statusView(),
+      ),
+      ),
     );
   }
 
@@ -339,28 +360,107 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
         TextButton(onPressed: () => _open(_board!), child: Text(tr('Connect'))),
       ]);
     }
+    final bleLeft = _console.status?.bleLeft;
     final left = _bleLimit - DateTime.now().difference(_connectedAt!);
+    final fw = _console.status?.fw ?? _info?.fw;
     return Row(children: [
       Icon(Icons.bluetooth_connected_rounded, size: 20, color: scheme.primary),
       const SizedBox(width: 10),
       Expanded(
         child: Text(
-          left.inMinutes < 1
-              ? tr('Bluetooth is about to close')
-              : tr('Bluetooth open, {m} min left at most', {'m': left.inMinutes}),
+          bleLeft != null
+              ? bleLeft < 0
+                  ? tr('Bluetooth stays on')
+                  : tr('Bluetooth closes in {t}', {
+                      't': '${bleLeft ~/ 60}:${(bleLeft % 60).toString().padLeft(2, '0')}'
+                    })
+              : left.inMinutes < 1
+                  ? tr('Bluetooth is about to close')
+                  : tr('Bluetooth open, {m} min left at most', {'m': left.inMinutes}),
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
       ),
-      if (_info?.fw != null)
-        Text(tr('fw {fw}', {'fw': _info!.fw}),
+      if (fw != null)
+        Text(tr('fw {fw}', {'fw': fw}),
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
     ]);
   }
 
+  /// The simple view: five chips, then what to do.
+  Widget _statusView() {
+    final scheme = Theme.of(context).colorScheme;
+    final s = _console.status;
+    Widget card(IconData icon, Color color, String text) => Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, color: color),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text)),
+              ]),
+            ),
+          ),
+        );
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+      _status(),
+      const SizedBox(height: 16),
+      if (s == null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Text(
+              _console.running || _connecting
+                  ? tr('Reading the board...')
+                  : tr('No answer from the board yet.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+        )
+      else
+        // Grey while the link is lost: these are the last known values.
+        Opacity(
+          opacity: _console.running ? 1 : 0.45,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in s.chips) _StatusChipView(c),
+            ]),
+            if (s.updateNote != null)
+              card(Icons.system_update_rounded, _StatusChipView.amber, s.updateNote!),
+            for (final f in s.fixes) card(Icons.build_rounded, _StatusChipView.red, f),
+            if (s.allGood)
+              card(Icons.check_circle_rounded, _StatusChipView.green, tr('Everything works.')),
+          ]),
+        ),
+      const SizedBox(height: 16),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.terminal_rounded),
+          title: Text(tr('Details')),
+          subtitle: Text(tr('Log and test commands')),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () {
+            setState(() {
+              _detailsOpen = true;
+              _follow = true;
+            });
+            _toEnd();
+          },
+        ),
+      ),
+    ]);
+  }
+
   Widget _consoleView() {
+    final scheme = Theme.of(context).colorScheme;
     final ready = _console.running;
     return Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: _status()),
+      if (!_console.statusSupported)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(tr('This board shows its log only. The simple view needs firmware 1.3.1.'),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+        ),
       Expanded(
         child: Stack(children: [
           Positioned.fill(
@@ -458,6 +558,40 @@ class _BoardConsoleScreenState extends State<BoardConsoleScreen> {
         ),
       ),
     ]);
+  }
+}
+
+class _StatusChipView extends StatelessWidget {
+  const _StatusChipView(this.chip);
+  final StatusChip chip;
+
+  static const green = Color(0xFF2E9E4F);
+  static const amber = Color(0xFFB7791F);
+  static const red = Color(0xFFD32F2F);
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, icon) = switch (chip.level) {
+      StatusLevel.good => (green, Icons.check_circle_rounded),
+      StatusLevel.busy => (amber, Icons.schedule_rounded),
+      StatusLevel.problem => (red, Icons.error_rounded),
+      StatusLevel.unknown => (const Color(0xFF607D8B), Icons.help_rounded),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: Colors.white, size: 22),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(chip.name,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            Text(chip.text, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
