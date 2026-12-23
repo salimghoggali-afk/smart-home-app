@@ -315,8 +315,8 @@ const frStrings = <String, String>{
       'Réinitialisation',
   'Remove this board from the list?':
       'Retirer cette carte de la liste ?',
-  'The board can no longer use the database at once. Use this for a board that was reset on the board itself (EN pressed 3 times), lost or replaced.':
-      'La carte ne peut plus utiliser la base de données immédiatement. À utiliser pour une carte réinitialisée sur la carte elle-même (EN appuyé 3 fois), perdue ou remplacée.',
+  'The board can no longer use the database at once. Use this for a board that was reset with its own buttons (hold SETUP 10 s, or hold BOOT 10 s, release, then press BOOT once within 5 s), lost or replaced.':
+      'La carte ne peut plus utiliser la base de données immédiatement. À utiliser pour une carte réinitialisée avec ses propres boutons (maintenir SETUP 10 s, ou maintenir BOOT 10 s, relâcher, puis appuyer une fois sur BOOT dans les 5 s), perdue ou remplacée.',
   'Remove':
       'Retirer',
   'Remove from the list':

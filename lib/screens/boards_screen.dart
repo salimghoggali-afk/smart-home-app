@@ -378,7 +378,7 @@ class _BoardSheetState extends State<_BoardSheet> {
                 onPressed: () async {
                   if (await _confirm(
                       tr('Remove this board from the list?'),
-                      tr('The board can no longer use the database at once. Use this for a board that was reset on the board itself (EN pressed 3 times), lost or replaced.'),
+                      tr('The board can no longer use the database at once. Use this for a board that was reset with its own buttons (hold SETUP 10 s, or hold BOOT 10 s, release, then press BOOT once within 5 s), lost or replaced.'),
                       tr('Remove'))) {
                     await _repo.remove(b);
                     if (context.mounted) Navigator.of(context).pop();
